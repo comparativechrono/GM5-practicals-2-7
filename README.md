@@ -67,7 +67,7 @@ python3 build/p27/build_p27.py --workbench ../bioinformatics-workbench
 
 The build writes the pages, `assets/`, `data/`, `THIRD_PARTY.md` and `serve.py` afresh, and leaves `build/` and this README alone. To change the text of a practical, edit `build/p27/pages/practical-N.html` and build again. `build/p27/page-gm5.js` holds what is particular to this site: the course folder, the read files and their checksums, the genome browser's genome, and the messages for the VM's programs that are not here. `build/kit` is shared with the site of Practical 1.
 
-Every command in the pages was run in a browser with the TRIO-A reads, from the start page to the end of Practical 7.
+Every command in the pages was run in a browser with the TRIO-A reads, from the start page to the end of Practical 7; Practical 6's request to Ensembl was sent with public example variants in place of the family's.
 
 ## Licences
 
