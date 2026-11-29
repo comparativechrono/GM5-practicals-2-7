@@ -1,0 +1,361 @@
+<!-- =====================================================================
+     0 · INTRODUCTION
+     ===================================================================== -->
+<section class="chapter" id="intro" data-num="0" data-title="Introduction" data-bench="terminal">
+  <h1>Quality control of the proband's reads</h1>
+  <div class="meta-row"><span class="pill time">About an hour</span><span class="pill">On the course: Monday 14:30</span></div>
+  <p class="lede">You take the proband's paired-end reads, check their quality, remove adapter sequence and low-quality bases, and then check the trimmed reads again. The trimmed reads are what you align to the genome in Practical 3.</p>
+  <p>On the course VM this practical used FastQC, MultiQC and Trimmomatic. This site has <b>fastp</b> instead. fastp writes a quality report much like FastQC's, trims reads in the same ways as Trimmomatic, and saves its results in a JSON file that programs can read, which takes the place of MultiQC here. The steps follow the course book, so you can compare what you get with your notes.</p>
+
+  <h2 id="learn">What you will learn</h2>
+  <ol>
+    <li>Assess the quality of paired-end reads from a quality report</li>
+    <li>Remove adapter sequence from reads</li>
+    <li>Trim low-quality bases and remove reads that become too short</li>
+    <li>Check the trimmed reads again and explain what has changed</li>
+  </ol>
+
+  <h2 id="before">Before you start</h2>
+  <p>You need the proband's two read files. If you added them on the <a href="index.html#reads">start page</a>, they are listed here with a tick. If not, add them now: the page checks each file against the course's checksum before it puts it in <code>~/GM5_family/data/proband</code>.</p>
+  <div class="gm5-reads" data-who="proband"></div>
+  <div class="activity">
+    <div class="act-t"><!--ICON:check-->Ready to start</div>
+    <ol class="steps">
+      <li data-task="p2-reads" data-check="reads:proband">The proband's reads, <code>TRIO-A_2-1_R1.fastq.gz</code> and <code>TRIO-A_2-1_R2.fastq.gz</code>, are in <code>~/GM5_family/data/proband</code>.</li>
+    </ol>
+  </div>
+
+  <h2 id="guide">Using this page</h2>
+  <p>Commands for you to type are shown in boxes like the one below. <b>Type it</b> puts a command into the terminal without running it, and <b>Run in the terminal</b> runs a whole box. Typing the commands yourself is the better way to learn them, and the Tab key completes file names for you. A long command can be typed on one line, or split over several lines with a <code>\</code> at the end of each line but the last.</p>
+  <pre class="code" data-run="term">cd ~/GM5_family</pre>
+  <p>The steps tick themselves when the page sees you run the command, and you can tick them yourself. The questions are numbered Q2.1 to Q2.15. Type your answer in the box under each one; it is saved in this browser, and <b>My answers</b> at the top downloads them all. Where there is a <b>Show answer</b> button, it shows what we expected you to think about. The numbers that come out of the family's data are for you to read from your own results, so the answers do not give them.</p>
+  <div class="name-field"><label for="studentName"><b>Your name</b> (if you want it on your downloaded answers):</label> <input id="studentName" type="text" data-student-name autocomplete="name"></div>
+</section>
+
+<!-- =====================================================================
+     1 · YOUR READS
+     ===================================================================== -->
+<section class="chapter" id="reads" data-num="1" data-title="Your reads" data-bench="terminal" hidden>
+  <h1>Find and look at your reads</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">Q2.1 to Q2.5</span></div>
+
+  <h2 id="r-work">1.1 Set up your working folder</h2>
+  <p>Go to your home directory and list what is there. Then move into the course folder, look at the proband's read files and make the working folder that you will use for the rest of the practicals.</p>
+  <pre class="code" data-run="term-run">cd ~
+ls
+cd ~/GM5_family
+ls -lh data/proband
+mkdir -p work
+cd work
+pwd</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Your working folder</div>
+    <ol class="steps">
+      <li data-task="p2-ls" data-auto="term:command line~ls -lh data/proband code=0">List the proband's read files with <code>ls -lh data/proband</code>. <button class="do showme" type="button" data-term="ls -lh ~/GM5_family/data/proband">show me</button></li>
+      <li data-task="p2-mkdir" data-check="file:~/GM5_family/work">Make the folder <code>work</code> in <code>~/GM5_family</code>. (<code>mkdir -p</code> does not complain if it is there already.) <button class="do showme" type="button" data-term="mkdir -p ~/GM5_family/work">show me</button></li>
+      <li data-task="p2-cd" data-auto="term:command cwd=~/GM5_family/work code=0">Go into it and check where you are with <code>pwd</code>. <button class="do showme" type="button" data-term="cd ~/GM5_family/work">show me</button></li>
+    </ol>
+  </div>
+  <div class="callout info">
+    <div class="co-t"><!--ICON:info-->Where to run the commands</div>
+    <p>Run every command on this site from inside <code>~/GM5_family/work</code>, so the paths to the course files start with <code>../</code>. If a command cannot find a file, check where you are with <code>pwd</code>. The terminal opens in this folder when it exists.</p>
+  </div>
+
+  <h2 id="r-fastq">1.2 Look inside a FASTQ file</h2>
+  <p>The reads are compressed with gzip (the <code>.gz</code> ending). <code>zcat</code> decompresses a file to the screen, and <code>head</code> shows only the first lines. Look at the first two reads in the read 1 file:</p>
+  <pre class="code" data-run="term">zcat ../data/proband/TRIO-A_2-1_R1.fastq.gz | head -8</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->The first reads</div>
+    <ol class="steps">
+      <li data-task="p2-head1" data-auto="term:command line~TRIO-A_2-1_R1.fastq.gz line~head code=0">Show the first eight lines of the read 1 file. <button class="do showme" type="button" data-term="zcat ../data/proband/TRIO-A_2-1_R1.fastq.gz | head -8">show me</button></li>
+      <li data-task="p2-head2" data-auto="term:command line~TRIO-A_2-1_R2.fastq.gz line~head code=0">Show the first read of the read 2 file. <button class="do showme" type="button" data-term="zcat ../data/proband/TRIO-A_2-1_R2.fastq.gz | head -4">show me</button></li>
+    </ol>
+  </div>
+  <div class="q" data-q="p2-q1" data-label="Q2.1">
+    <div class="q-text">Each read takes four lines in a FASTQ file. What is on each of the four lines?</div>
+    <div class="q-model"><p>Line 1 is the read name, starting with <code>@</code>. Line 2 is the sequence of bases. Line 3 is a <code>+</code> that separates the sequence from the qualities (some files repeat the name after it). Line 4 has one quality character for each base.</p></div>
+  </div>
+  <p>Now look at the first read of the read 2 file with <code>zcat ../data/proband/TRIO-A_2-1_R2.fastq.gz | head -4</code>, if you have not already.</p>
+  <div class="q" data-q="p2-q2" data-label="Q2.2">
+    <div class="q-text">Compare the name of the first read in the R1 and R2 files. What do you notice, and why does it matter?</div>
+    <div class="q-model"><p>The names are the same. The two files hold the two ends of the same DNA fragments, in the same order: the first read of R1 and the first read of R2 are the two ends of one fragment. Programs that work with pairs rely on the files staying in step, so never sort or filter one of the files on its own.</p></div>
+  </div>
+  <div class="q" data-q="p2-q3" data-label="Q2.3">
+    <div class="q-text">The read name starts with the flowcell ID, then the lane number, separated by a colon. On which flowcell and lane was the proband sequenced? You need this for the read group in Practical 3.</div>
+    <div class="q-model"><p>Read the first two fields of the name, between the <code>@</code> and the second colon. Every read of both files comes from the same flowcell and lane. Practical 3 writes them as <i>flowcell.lane</i> in the read group.</p></div>
+  </div>
+
+  <h2 id="r-count">1.3 Count the reads</h2>
+  <p><code>wc -l</code> counts lines. Count the lines of the read 1 file, then divide by four to get the number of reads:</p>
+  <pre class="code" data-run="term">zcat ../data/proband/TRIO-A_2-1_R1.fastq.gz | wc -l</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->How many reads?</div>
+    <ol class="steps">
+      <li data-task="p2-wc" data-auto="term:command line~wc -l line~TRIO-A_2-1_R1 code=0">Count the lines of the read 1 file. <button class="do showme" type="button" data-term="zcat ../data/proband/TRIO-A_2-1_R1.fastq.gz | wc -l">show me</button></li>
+    </ol>
+  </div>
+  <p class="hint">The shell can do the division for you: <code>echo $(( $(zcat ../data/proband/TRIO-A_2-1_R1.fastq.gz | wc -l) / 4 ))</code>.</p>
+  <div class="q" data-q="p2-q4" data-label="Q2.4">
+    <div class="q-text">How many read pairs does the proband have?</div>
+    <div class="q-model"><p>Divide the number of lines by four. Each pair has one read in R1 and one in R2, so the number of reads in R1 is the number of pairs; R2 has the same number.</p></div>
+  </div>
+  <div class="q" data-q="p2-q5" data-label="Q2.5">
+    <div class="q-text">Look again at the quality line (line 4) of the first read. The characters encode Phred scores with an offset of 33 (Phred+33), so K is ASCII 75 − 33 = 42. Only a handful of different characters appear across the whole file. Why might that be?</div>
+    <div class="q-model"><p>The HiSeq X, like later Illumina machines, puts its quality scores into a few bins to save space, so only a handful of values (and characters) appear. You can list them with <code>zcat ../data/proband/TRIO-A_2-1_R1.fastq.gz | awk 'NR % 4 == 0' | fold -w 1 | sort -u</code>, which takes a few seconds.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     2 · THE QUALITY REPORT
+     ===================================================================== -->
+<section class="chapter" id="report" data-num="2" data-title="Quality report" data-bench="terminal" hidden>
+  <h1>Assess the reads with fastp</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q2.6 to Q2.8</span></div>
+  <p class="lede">fastp, written by Shifu Chen and colleagues, checks and trims FASTQ files in one pass and writes its results as an HTML report and as a JSON file. Here you ask it for the reports only, without changing the reads, to see what they are like before any trimming.</p>
+  <pre class="code" data-run="term">fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -A -G -Q -L -h fastp_raw.html -j fastp_raw.json</pre>
+  <table class="table">
+    <tr><th>Option</th><th>Meaning</th></tr>
+    <tr><td><code>-i</code>, <code>-I</code></td><td>the read 1 and read 2 files</td></tr>
+    <tr><td><code>-A</code></td><td>do not trim adapters</td></tr>
+    <tr><td><code>-G</code></td><td>do not trim runs of G from the ends of reads (a feature for NovaSeq and NextSeq data, which this is not)</td></tr>
+    <tr><td><code>-Q</code></td><td>do not filter reads by quality</td></tr>
+    <tr><td><code>-L</code></td><td>do not filter reads by length</td></tr>
+    <tr><td><code>-h</code>, <code>-j</code></td><td>the names of the HTML and JSON reports</td></tr>
+  </table>
+  <p>Without <code>-o</code> and <code>-O</code>, fastp writes no reads, only the two reports. It takes about ten seconds and prints a summary of what it found.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->The raw reads' report</div>
+    <ol class="steps">
+      <li data-task="p2-fastp-raw" data-auto="term:command line~fastp_raw.json code=0">Run fastp to make <code>fastp_raw.html</code> and <code>fastp_raw.json</code>. <button class="do showme" type="button" data-term="fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -A -G -Q -L -h fastp_raw.html -j fastp_raw.json">show me</button></li>
+      <li data-task="p2-open-raw" data-auto="term:command line~open fastp_raw.html code=0">Open the HTML report in the Files tab with <code>open fastp_raw.html</code>. <button class="do showme" type="button" data-term="open fastp_raw.html">show me</button></li>
+    </ol>
+  </div>
+  <p>The report shows a summary at the top: the reads and bases before and after filtering, the proportion of bases with a quality of at least 20 and at least 30 (Q20 and Q30), the GC content, the duplication rate and the insert size. Further down, the sections <i>Before filtering</i> plot the quality and the base content along the reads, separately for read 1 and read 2. The plots are drawn by a program that the report fetches from the internet, so they appear only when you are online. To come back to the terminal, click the Terminal tab.</p>
+  <p>The same numbers are in the JSON file, where a program can read them. <code>jq</code> picks values out of a JSON file. These commands print the mean quality at the first ten and at the last ten positions of read 1 and of read 2:</p>
+  <pre class="code" data-run="term-run">jq -c '.read1_before_filtering.quality_curves.mean[0:10]' fastp_raw.json
+jq -c '.read1_before_filtering.quality_curves.mean[140:150]' fastp_raw.json
+jq -c '.read2_before_filtering.quality_curves.mean[0:10]' fastp_raw.json
+jq -c '.read2_before_filtering.quality_curves.mean[140:150]' fastp_raw.json</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Quality along the reads</div>
+    <ol class="steps">
+      <li data-task="p2-jq-curve" data-auto="term:command line~quality_curves code=0">Print the mean quality at the start and at the end of each read with <code>jq</code>.</li>
+    </ol>
+  </div>
+  <p class="hint">In jq, <code>.read2_before_filtering.quality_curves.mean</code> is a list with one number for each position of the read, and <code>[140:150]</code> takes positions 141 to 150 (jq counts from 0). Try <code>jq 'keys' fastp_raw.json</code> to see what else the file holds.</p>
+  <div class="q" data-q="p2-q6" data-label="Q2.6">
+    <div class="q-text">How many reads are there in each file, how long are they, and what proportion of the bases of each read have a quality of 30 or more?</div>
+    <div class="q-model"><p>fastp prints them under <i>Read1 before filtering</i> and <i>Read2 before filtering</i>: the total reads, the total bases (divide by the number of reads for the length) and the Q30 bases, with the percentage in brackets. The report's <i>General</i> and <i>Before filtering</i> tables give the same numbers, and the read length. A Q30 base has a 1 in 1,000 chance of being wrong.</p></div>
+  </div>
+  <div class="q" data-q="p2-q7" data-label="Q2.7">
+    <div class="q-text">Compare the quality along read 1 and read 2. Is one read better than the other? Where do the problems start?</div>
+    <div class="q-model"><p>Compare the Q30 percentages of the two reads, and the mean qualities at the start and the end of each read (or the quality plots in the report). On Illumina machines read 2 is usually the worse of the two, and quality falls towards the 3′ end of a read, because the chemistry of each cycle is slightly less than perfect and the errors build up. Look at where the mean quality starts to fall: that is the part of the read that quality trimming will remove.</p></div>
+  </div>
+  <div class="q" data-q="p2-q8" data-label="Q2.8">
+    <div class="q-text">fastp reports the GC content of the reads. The human genome as a whole is about 41% GC. Would you expect these reads to match that? (Hint: think about where these reads came from.)</div>
+    <div class="q-model"><p>Not necessarily. The reads come from only six regions (1.6 Mb), so their GC content reflects the make-up of those regions rather than of the whole genome. FastQC on the VM compares the GC content of the reads with a curve it expects from a whole genome, and fails the module for this reason; a gene panel or an exome would fail it too. It is not a problem with the sequencing.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     3 · COMPARE THE REPORTS
+     ===================================================================== -->
+<section class="chapter" id="compare" data-num="3" data-title="Read the JSON" data-bench="terminal" hidden>
+  <h1>Read the reports with a program</h1>
+  <div class="meta-row"><span class="pill time">About 5 minutes</span><span class="pill">Q2.9</span></div>
+  <p class="lede">With two files you can read each report. With hundreds of samples you cannot, so laboratories collect the results of many tools in one table. On the VM, MultiQC does this. Here you do the same with jq and the JSON reports.</p>
+  <p>The summary of the raw reads, the duplication rate and the most common insert size:</p>
+  <pre class="code" data-run="term-run">jq '.summary.before_filtering' fastp_raw.json
+jq '.duplication.rate' fastp_raw.json
+jq '.insert_size.peak' fastp_raw.json</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->The numbers that matter</div>
+    <ol class="steps">
+      <li data-task="p2-jq-sum" data-auto="term:command line~.summary code=0">Print the summary of the raw reads. <button class="do showme" type="button" data-term="jq '.summary.before_filtering' fastp_raw.json">show me</button></li>
+      <li data-task="p2-jq-dup" data-auto="term:command line~.duplication code=0">Print fastp's estimate of the duplication rate. <button class="do showme" type="button" data-term="jq '.duplication.rate' fastp_raw.json">show me</button></li>
+    </ol>
+  </div>
+  <div class="q" data-q="p2-q9" data-label="Q2.9">
+    <div class="q-text">What percentage of the reads does fastp estimate to be duplicates? fastp has not aligned the reads to the genome: how do you think it can tell that two reads are duplicates?</div>
+    <div class="q-model"><p>The rate is a fraction: multiply by 100 for a percentage. Without an alignment, fastp can only compare sequences: it counts pairs whose read 1 and read 2 sequences are the same as those of another pair (it checks a sample of the reads). In Practical 4, <code>samtools markdup</code> finds duplicates properly, from where both reads of each pair align, and you can compare the two numbers. Rates of 10 to 20% are common for HiSeq X libraries.</p></div>
+  </div>
+  <p>At the end of this practical you will have three reports, and one short loop prints a line for each, like a small MultiQC table.</p>
+</section>
+
+<!-- =====================================================================
+     4 · REMOVE ADAPTERS
+     ===================================================================== -->
+<section class="chapter" id="adapters" data-num="4" data-title="Adapters" data-bench="terminal" hidden>
+  <h1>Remove adapter sequence</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">Q2.10 and Q2.11</span></div>
+  <p class="lede">When a DNA fragment is shorter than the read length, the sequencer reads past its end into the adapter, the synthetic DNA that was joined to the fragment to make the library. That adapter sequence does not belong to the patient and has to be cut off before alignment.</p>
+  <p>The course folder contains <code>TruSeq3-PE-2.fa</code>, the TruSeq adapters of this library, which came with Trimmomatic. fastp looks for these sequences at the ends of the reads. For paired reads it also overlaps read 1 with read 2: where the two reads cover the whole fragment, anything beyond the overlap must be adapter. Pairs stay in step in two files, and a read whose mate is removed goes to a file of unpaired reads.</p>
+  <pre class="code" data-run="term-run">fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz \
+  -o TRIO-A_2-1_R1.adapt.paired.fastq.gz -O TRIO-A_2-1_R2.adapt.paired.fastq.gz \
+  --unpaired1 TRIO-A_2-1_R1.adapt.unpaired.fastq.gz --unpaired2 TRIO-A_2-1_R2.adapt.unpaired.fastq.gz \
+  --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --length_required 36 \
+  -h fastp_adapt.html -j fastp_adapt.json</pre>
+  <table class="table">
+    <tr><th>Option</th><th>Meaning</th></tr>
+    <tr><td><code>-o</code>, <code>-O</code></td><td>the read 1 and read 2 files of the pairs where both reads survived</td></tr>
+    <tr><td><code>--unpaired1</code>, <code>--unpaired2</code></td><td>reads that survived when their mate did not</td></tr>
+    <tr><td><code>--adapter_fasta</code></td><td>a FASTA file of the adapter sequences to look for</td></tr>
+    <tr><td><code>-G</code>, <code>-Q</code></td><td>no trimming of G runs, and no quality filtering in this step</td></tr>
+    <tr><td><code>--length_required 36</code></td><td>drop reads shorter than 36 bases after trimming (Trimmomatic's MINLEN:36)</td></tr>
+  </table>
+  <p>The command is split over several lines with a <code>\</code> at the end of each line but the last. <b>Run in the terminal</b> runs it as it is. To type it yourself, type it on one line without the <code>\</code>; the show me button below puts the one-line version into the terminal for you.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Trim the adapters</div>
+    <ol class="steps">
+      <li data-task="p2-adapt" data-auto="term:command line~fastp_adapt.json code=0">Run fastp with the adapter file. It takes about 20 seconds. <button class="do showme" type="button" data-term="fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.adapt.paired.fastq.gz -O TRIO-A_2-1_R2.adapt.paired.fastq.gz --unpaired1 TRIO-A_2-1_R1.adapt.unpaired.fastq.gz --unpaired2 TRIO-A_2-1_R2.adapt.unpaired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --length_required 36 -h fastp_adapt.html -j fastp_adapt.json">show me</button></li>
+      <li data-task="p2-adapt-un" data-auto="term:command line~adapt.unpaired code=0 line~wc">Count the reads in the two files of unpaired reads (the loop below).</li>
+    </ol>
+  </div>
+  <pre class="code" data-run="term-run">for f in TRIO-A_2-1_R1.adapt.unpaired.fastq.gz TRIO-A_2-1_R2.adapt.unpaired.fastq.gz; do echo $f $(( $(zcat $f | wc -l) / 4 )); done</pre>
+  <p class="hint">The loop runs the commands between <code>do</code> and <code>done</code> once for each file name, with <code>$f</code> standing for the name.</p>
+  <div class="q" data-q="p2-q10" data-label="Q2.10">
+    <div class="q-text">According to fastp's summary, how many reads had adapter sequence trimmed, and how many bases were removed? How many read pairs survived (the reads after filtering)? What percentage of the pairs is that?</div>
+    <div class="q-model"><p>The lines <i>reads with adapter trimmed</i> and <i>bases trimmed due to adapters</i> give the first two. <i>Read1 after filtering: total reads</i> is the number of pairs that survived; divide it by the number of pairs before filtering for the percentage. For this library the adapter is a small problem, because most fragments are longer than the 150 bases of a read.</p></div>
+  </div>
+  <div class="q" data-q="p2-q11" data-label="Q2.11">
+    <div class="q-text">Why are there reads in the unpaired files at all?</div>
+    <div class="q-model"><p>A read goes to an unpaired file when it is long enough to keep but its mate is not: after the adapter was cut off, the mate was shorter than 36 bases. That happens when the fragment was very short, so that most of the read was adapter. Trimmomatic on the VM also drops read 2 when it only repeats read 1 of a very short fragment (its palindrome mode), which is why its numbers differ a little.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     5 · QUALITY TRIMMING
+     ===================================================================== -->
+<section class="chapter" id="quality" data-num="5" data-title="Quality trimming" data-bench="terminal" hidden>
+  <h1>Trim low-quality bases</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">Q2.12</span></div>
+  <p class="lede">The report showed that quality falls towards the 3′ end of the reads, more so in read 2. Now run fastp again on the adapter-trimmed pairs, to trim low-quality bases from both ends of the reads and drop reads that become too short.</p>
+  <pre class="code" data-run="term-run">fastp -i TRIO-A_2-1_R1.adapt.paired.fastq.gz -I TRIO-A_2-1_R2.adapt.paired.fastq.gz \
+  -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz \
+  --unpaired1 TRIO-A_2-1_R1.trim.unpaired.fastq.gz --unpaired2 TRIO-A_2-1_R2.trim.unpaired.fastq.gz \
+  -A -G -Q \
+  --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 \
+  --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 \
+  --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 \
+  --length_required 36 -h fastp_trim.html -j fastp_trim.json</pre>
+  <p>The options do what Trimmomatic's did on the VM:</p>
+  <table class="table">
+    <tr><th>fastp</th><th>Trimmomatic</th><th>Meaning</th></tr>
+    <tr><td><code>--cut_front</code>, window 1, quality 3</td><td><code>LEADING:3</code></td><td>remove bases from the start of the read while their quality is below 3</td></tr>
+    <tr><td><code>--cut_tail</code>, window 1, quality 3</td><td><code>TRAILING:3</code></td><td>remove bases from the end of the read while their quality is below 3</td></tr>
+    <tr><td><code>--cut_right</code>, window 4, quality 15</td><td><code>SLIDINGWINDOW:4:15</code></td><td>move a window of 4 bases along the read from the start, and cut the read where the mean quality in the window falls below 15</td></tr>
+    <tr><td><code>--length_required 36</code></td><td><code>MINLEN:36</code></td><td>drop reads shorter than 36 bases</td></tr>
+    <tr><td><code>-A</code></td><td>(no ILLUMINACLIP)</td><td>no adapter trimming this time: it was done in the last step</td></tr>
+  </table>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Trim by quality</div>
+    <ol class="steps">
+      <li data-task="p2-trim" data-auto="term:command line~fastp_trim.json code=0">Run fastp with the quality options. It takes about 10 seconds. <button class="do showme" type="button" data-term="fastp -i TRIO-A_2-1_R1.adapt.paired.fastq.gz -I TRIO-A_2-1_R2.adapt.paired.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --unpaired1 TRIO-A_2-1_R1.trim.unpaired.fastq.gz --unpaired2 TRIO-A_2-1_R2.trim.unpaired.fastq.gz -A -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json">show me</button></li>
+      <li data-task="p2-trim-un" data-auto="term:command line~trim.unpaired code=0 line~wc">Count the reads in the new unpaired files.</li>
+    </ol>
+  </div>
+  <pre class="code" data-run="term-run">for f in TRIO-A_2-1_R1.trim.unpaired.fastq.gz TRIO-A_2-1_R2.trim.unpaired.fastq.gz; do echo $f $(( $(zcat $f | wc -l) / 4 )); done</pre>
+  <div class="q" data-q="p2-q12" data-label="Q2.12">
+    <div class="q-text">How many pairs had both reads survive quality trimming? Why do many more reads keep only read 1 (in the R1 unpaired file) than only read 2?</div>
+    <div class="q-model"><p>The number of pairs is fastp's <i>Read1 after filtering: total reads</i>. Read 2 has the lower quality, so it is far more often trimmed to fewer than 36 bases and removed. Its mate, read 1, is still good, so it goes to the R1 unpaired file. The reverse happens much less often.</p></div>
+  </div>
+  <div class="callout concept">
+    <div class="co-t">One command or two</div>
+    <p>One fastp command can do both jobs, with the adapter file and the quality options together. We ran two steps so you could see what each one does. The pipeline in Practical 7 uses a single command.</p>
+  </div>
+</section>
+
+<!-- =====================================================================
+     6 · CHECK AGAIN
+     ===================================================================== -->
+<section class="chapter" id="recheck" data-num="6" data-title="Check again" data-bench="terminal" hidden>
+  <h1>Check the trimmed reads</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">Q2.13 to Q2.15</span></div>
+  <p class="lede">fastp's report on the last step shows the reads before and after quality trimming. Look at it, then measure the lengths of the trimmed reads and compare the quality at the end of read 2 with the raw reads.</p>
+  <pre class="code" data-run="term">open fastp_trim.html</pre>
+  <p><code>seqtk fqchk</code> summarises a FASTQ file. Its first line gives the shortest, the longest and the mean length of the reads:</p>
+  <pre class="code" data-run="term-run">seqtk fqchk TRIO-A_2-1_R1.trim.paired.fastq.gz | head -1
+seqtk fqchk TRIO-A_2-1_R2.trim.paired.fastq.gz | head -1</pre>
+  <p>The mean quality at the last ten positions of read 2, in the raw reads and after trimming:</p>
+  <pre class="code" data-run="term-run">jq -c '.read2_before_filtering.quality_curves.mean[140:150]' fastp_raw.json
+jq -c '.read2_after_filtering.quality_curves.mean[140:150]' fastp_trim.json</pre>
+  <p>And a small table of the three reports, one line each, with the number of reads left and the proportion of Q30 bases. This is what MultiQC does for many samples at once:</p>
+  <pre class="code" data-run="term-run">for f in fastp_raw.json fastp_adapt.json fastp_trim.json; do printf '%s\t%s\t%s\n' $f $(jq '.summary.after_filtering.total_reads' $f) $(jq '.summary.after_filtering.q30_rate' $f); done</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Lengths and qualities after trimming</div>
+    <ol class="steps">
+      <li data-task="p2-fqchk" data-auto="term:command line~fqchk line~R2.trim.paired code=0">Measure the lengths of the trimmed reads with <code>seqtk fqchk</code>.</li>
+      <li data-task="p2-q-after" data-auto="term:command line~read2_after_filtering code=0">Compare the quality at the end of read 2 before and after trimming.</li>
+      <li data-task="p2-table" data-auto="term:command line~for f in fastp_raw.json code=0">Make the table of the three reports.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p2-q13" data-label="Q2.13">
+    <div class="q-text">What range of read lengths is there now, and what is the mean length of read 2? FastQC on the VM gives a warning for read length after trimming. Why?</div>
+    <div class="q-model"><p>The shortest reads are 36 bases (shorter ones were dropped) and the longest are still 150. Read 2 has the lower mean length, because more of it was trimmed. FastQC warns whenever the reads are not all the same length; after trimming that is expected and is not a problem.</p></div>
+  </div>
+  <div class="q" data-q="p2-q14" data-label="Q2.14">
+    <div class="q-text">How has the quality at the end of read 2 changed after trimming?</div>
+    <div class="q-model"><p>The mean quality at the last positions is higher, because the low-quality tails of the reads were cut off. Some long reads remain where the quality stayed good to the end.</p></div>
+  </div>
+  <div class="q" data-q="p2-q15" data-label="Q2.15">
+    <div class="q-text">Which two files will you align to the genome in Practical 3? What could you do with the unpaired reads?</div>
+    <div class="q-model"><p><code>TRIO-A_2-1_R1.trim.paired.fastq.gz</code> and <code>TRIO-A_2-1_R2.trim.paired.fastq.gz</code>. The unpaired reads are usually set aside. If you need every read, you can align them separately as single-end reads and merge them into the BAM file.</p></div>
+  </div>
+  <div class="callout warn">
+    <div class="co-t"><!--ICON:warning-->Keep these files</div>
+    <p>Practical 3 starts from the two <code>.trim.paired.fastq.gz</code> files in your work folder. They stay in this browser when you close the page.</p>
+  </div>
+  <h2 id="summary">Summary</h2>
+  <p>You have checked the proband's reads, removed the small amount of adapter sequence and trimmed the low-quality tails, mostly from read 2. That is the quality control and pre-processing of a pair of FASTQ files from a patient's genome. In <a href="practical-3.html">Practical 3</a> you align the trimmed reads to the reference genome.</p>
+</section>
+
+<!-- =====================================================================
+     7 · GOING FURTHER
+     ===================================================================== -->
+<section class="chapter" id="further" data-num="7" data-title="Going further" data-bench="terminal" hidden>
+  <h1>Going further</h1>
+  <div class="meta-row"><span class="pill ext">Extension</span><span class="pill time">About 20 minutes</span></div>
+  <div class="optional">
+    <h2 id="g-strict">Part 1: change the trimming stringency</h2>
+    <p>Run the quality trimming again with a stricter threshold in the sliding window, for example a mean quality of 20 or 30. Give the outputs new names, so that you do not overwrite the files you need for Practical 3:</p>
+    <pre class="code" data-run="term">fastp -i TRIO-A_2-1_R1.adapt.paired.fastq.gz -I TRIO-A_2-1_R2.adapt.paired.fastq.gz -o TRIO-A_2-1_R1.trim30.paired.fastq.gz -O TRIO-A_2-1_R2.trim30.paired.fastq.gz -A -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 30 --length_required 36 -h fastp_trim30.html -j fastp_trim30.json</pre>
+    <p>Compare the number of pairs and of bases that survive with your first run (<code>jq '.summary.after_filtering' fastp_trim.json fastp_trim30.json</code>). How much data do you lose for each setting? Delete the extra files when you have finished, with <code>rm *trim30*</code>.</p>
+
+    <h2 id="g-onestep">Part 2: fastp in one step</h2>
+    <p>fastp can detect the adapter of paired reads by itself, from the overlap of the two reads, and its default settings trim and filter in one pass:</p>
+    <pre class="code" data-run="term">fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.fastp.fastq.gz -O TRIO-A_2-1_R2.fastp.fastq.gz --detect_adapter_for_pe --html fastp_report.html --json fastp_report.json</pre>
+    <p>Compare its report with your two steps. How many pairs pass? Its default quality filter works differently from the trimming you did: read about <code>--qualified_quality_phred</code> and <code>--unqualified_percent_limit</code> with <code>fastp --help</code>.</p>
+
+    <h2 id="g-cutadapt">Part 3: cutadapt</h2>
+    <p>cutadapt is another program for removing adapters, and it is installed here too. Read its documentation (<a href="https://cutadapt.readthedocs.io" target="_blank" rel="noopener">cutadapt.readthedocs.io</a>) and work out how to remove the TruSeq adapter <code>AGATCGGAAGAGC</code> from both reads of a pair. Then compare the number of reads it trims with fastp's number. This is one answer:</p>
+    <pre class="code" data-run="term">cutadapt -a AGATCGGAAGAGC -A AGATCGGAAGAGC -o TRIO-A_2-1_R1.cutadapt.fastq.gz -p TRIO-A_2-1_R2.cutadapt.fastq.gz ../data/proband/TRIO-A_2-1_R1.fastq.gz ../data/proband/TRIO-A_2-1_R2.fastq.gz</pre>
+    <div class="activity">
+      <div class="act-t"><!--ICON:terminal-->Optional</div>
+      <ol class="steps">
+        <li data-task="p2-g1" data-auto="term:command line~trim30 code=0">Trim with a stricter quality threshold.</li>
+        <li data-task="p2-g2" data-auto="term:command line~detect_adapter_for_pe code=0">Run fastp in one step.</li>
+        <li data-task="p2-g3" data-auto="term:command line~cutadapt code=0">Remove the adapter with cutadapt.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     ★ · COMMANDS
+     ===================================================================== -->
+<section class="chapter" id="commands" data-num="★" data-title="Commands" data-bench="terminal" hidden>
+  <h1>The commands of this practical</h1>
+  <p class="lede">The main commands above, in one place.</p>
+  <table class="table">
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>zcat FILE.gz | head -8</code></td><td>The first eight lines of a compressed file: two reads of a FASTQ file</td></tr>
+    <tr><td><code>zcat FILE.gz | wc -l</code></td><td>Count the lines of a compressed file (four for each read)</td></tr>
+    <tr><td><code>fastp -i R1 -I R2 -A -G -Q -L -h R.html -j R.json</code></td><td>A quality report on paired reads, without changing them</td></tr>
+    <tr><td><code>fastp … -o … -O … --adapter_fasta A.fa</code></td><td>Remove adapters, writing the pairs to two files</td></tr>
+    <tr><td><code>fastp … --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15</code></td><td>Trim reads where the quality in a window of four bases falls below 15</td></tr>
+    <tr><td><code>jq '.summary' R.json</code></td><td>Read values from a JSON file</td></tr>
+    <tr><td><code>seqtk fqchk FILE | head -1</code></td><td>The shortest, longest and mean read lengths of a FASTQ file</td></tr>
+    <tr><td><code>open FILE</code></td><td>Show a report or a picture in the Files tab</td></tr>
+    <tr><td><code>for f in A B; do …; done</code></td><td>Run a command once for each file</td></tr>
+  </table>
+</section>

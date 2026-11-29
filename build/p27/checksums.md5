@@ -1,0 +1,7 @@
+9eae8cb98cdebc6577b3eac6bce580c4  data/proband/TRIO-A_2-1_R1.fastq.gz
+451bc12a89d00c0b0c3d8ac7e65c87fb  data/proband/TRIO-A_2-1_R2.fastq.gz
+3d80f2844cb76a82ceb4248ea80f725a  data/parents/TRIO-A_1-1_R1.fastq.gz
+01f495ae070116f0dc0aca684105cff1  data/parents/TRIO-A_1-1_R2.fastq.gz
+b9c5826f3582401d5cf5ae5707dab25f  data/parents/TRIO-A_1-2_R1.fastq.gz
+1710ba070a7e52d9984913d28061bd09  data/parents/TRIO-A_1-2_R2.fastq.gz
+1e3307e4844102d1b9b3af902b47c111  reference/GRCh38_GM5.fa

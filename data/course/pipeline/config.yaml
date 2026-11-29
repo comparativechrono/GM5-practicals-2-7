@@ -1,0 +1,11 @@
+# GM5 Practical 7 - pipeline settings (the version for the course web site)
+# Each sample name maps to its read group ID (flowcell.lane, taken from the FASTQ read names).
+samples:
+  TRIO-A_1-1: HWKJ5CCXX.7
+  TRIO-A_1-2: HWKJ5CCXX.8
+
+# Paths are relative to this folder (~/GM5_family/pipeline)
+reads_dir: ../data/parents
+reference: ../reference/GRCh38_GM5.fa.gz
+regions: ../resources/regions_GRCh38.bed
+adapters: ../resources/TruSeq3-PE-2.fa

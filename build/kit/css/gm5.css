@@ -1,0 +1,164 @@
+/* =====================================================================
+   GM5 practicals: the page around the workbench's tabs, and the
+   terminal's extra parts (nano, top, the pager, typed input).
+   Built on the workbench's app.css, genomics.css and wb.css.
+   ===================================================================== */
+
+/* ---------------- the page: as the workbench's own (wb.css, body[data-page='workbench']) ---------------- */
+body.gm5 { overflow: hidden; }
+.brand-mark { flex: none; }
+@media (max-width: 1000px) {
+  body.gm5 .app { height: 100vh; min-height: 0; }
+  body.gm5 .main { display: flex; }
+  body.gm5 .bench { position: static; transform: none; box-shadow: none; z-index: auto; }
+  body.gm5 .tut { overflow: auto; }
+  body.gm5 .splitter { display: block; }
+  body.gm5 .topbar { position: static; }
+  body.gm5 .ch-nav { top: 0; }
+}
+@media (min-width: 901px) and (max-width: 1000px) {
+  body.gm5 .tut { width: var(--tut-w) !important; min-width: 300px; max-width: 65%; border-right: 1px solid var(--line); }
+}
+@media (max-width: 900px) {
+  body.gm5 .tut.help-pane { position: fixed; left: 0; top: var(--header-h); bottom: 0; width: min(96vw, 620px) !important; max-width: none; min-width: 0; z-index: 90; transform: translateX(-104%); transition: transform 0.22s ease; box-shadow: var(--shadow-l); border-right: 1px solid var(--line); }
+  body.gm5.help-open .tut.help-pane { transform: none; }
+  body.gm5 .splitter { display: none; }
+  body.gm5 .help-scrim { display: block; position: fixed; inset: var(--header-h) 0 0 0; background: rgba(15, 25, 40, 0.28); z-index: 85; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  body.gm5.help-open .help-scrim { opacity: 1; pointer-events: auto; }
+  body.gm5 .bench { width: 100%; }
+  body.gm5 .progress-wrap { display: none; }
+  #answersBtn span { display: none; }
+}
+/* the top bar on a laptop screen: the buttons keep their icons, the progress bar its bar */
+@media (max-width: 1280px) {
+  body.gm5 #fullBtn span, body.gm5 #projectBtn span { display: none; }
+  body.gm5 .progress-label { display: none; }
+  body.gm5 .progress { width: 100px; }
+}
+@media (max-width: 1100px) {
+  body.gm5 .store-status span { display: none; }
+}
+@media (max-width: 560px) {
+  body.gm5 .store-status { display: none; }
+  body.gm5 .topbar { gap: 8px; }
+  body.gm5 .brand { min-width: 0; }
+  body.gm5 .brand-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.gm5 .chapter { padding: 14px 16px 60px; }
+}
+
+/* ---------------- the instructions pane ---------------- */
+body.gm5 .tut { --tut-pad: 26px; }
+body.gm5 .tut.help-pane { display: block; overflow: auto; }
+@media (min-width: 901px) {
+  body.gm5 .tut.help-pane { min-width: 300px; max-width: 65%; }
+}
+:root { --tut-w: 40%; }
+.ch-nav { align-items: center; padding: 8px 10px 8px 14px; }
+.ch-nav .help-collapse { margin-left: auto; order: 99; padding: 5px; color: var(--ink-2); }
+.ch-nav .help-collapse .ic { width: 18px; height: 18px; }
+.chapter { max-width: 760px; }
+.chapter > h1 + .meta-row { margin-top: 0.4em; }
+.chapter table.table { width: 100%; border-collapse: collapse; margin: 0.8em 0 1em; font-size: 0.92rem; }
+.chapter table.table th, .chapter table.table td { border-bottom: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+.chapter table.table th { font-size: 0.8rem; color: var(--muted); font-weight: 700; background: var(--panel-2); }
+.chapter .code-box { max-width: 100%; }
+body.gm5 .tut .chapter .table td code { white-space: normal; overflow-wrap: anywhere; }
+.chapter dl.cmds { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0.6em 0 1em; font-size: 0.93rem; }
+.chapter dl.cmds dt { font-family: var(--mono); font-size: 0.88rem; }
+.chapter dl.cmds dd { margin: 0; color: var(--ink-2); }
+.q-answer code { background: rgba(255, 255, 255, 0.7); }
+.tut .footnote { font-size: 0.82rem; color: var(--muted); margin-top: 2.5em; border-top: 1px solid var(--line); padding-top: 0.8em; }
+.brand-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------- the terminal: waiting for typed input, or for a key ---------------- */
+.term.busy.asking .term-inputline { opacity: 1; }
+.term.asking .term-prompt { color: #dbe4ee; }
+.term.paging .term-input { caret-color: transparent; width: 1ch; flex: 0 0 1ch; }
+.term-more { background: #dbe4ee; color: #0f1720; padding: 0 2px; }
+
+/* ---------------- nano and top: full-screen programs inside the terminal ---------------- */
+.term-body.has-nano { position: relative; }
+.nano, .top-box { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: #0f1720; color: #dbe4ee; font-family: var(--mono); font-size: 13px; line-height: 1.45; }
+.nano-top { display: flex; gap: 12px; align-items: center; background: #dbe4ee; color: #0f1720; padding: 1px 6px; white-space: pre; flex: none; }
+.nano-top .nano-name { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+.nano-top .nano-mod { min-width: 10ch; text-align: right; }
+.nano-text { flex: 1; min-height: 0; resize: none; border: 0; outline: 0; background: transparent; color: #f1f5f9; font: inherit; padding: 6px 8px; caret-color: #7ee787; white-space: pre; overflow: auto; tab-size: 8; }
+.nano-help { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 6px 8px; white-space: pre-wrap; color: #f1f5f9; font: inherit; }
+.nano-status { min-height: 1.45em; flex: none; display: flex; align-items: baseline; justify-content: center; padding: 0 6px; white-space: pre; outline: 0; }
+.nano-status .nano-msg { background: #dbe4ee; color: #0f1720; padding: 0 4px; }
+.nano-status .nano-q { background: #dbe4ee; color: #0f1720; padding: 0 0 0 4px; }
+.nano-status:has(.nano-q) { justify-content: flex-start; background: #dbe4ee; }
+.nano-in { flex: 1; border: 0; outline: 0; background: #dbe4ee; color: #0f1720; font: inherit; padding: 0 4px 0 0; caret-color: #0f1720; }
+.nano-keys { flex: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 10px; padding: 2px 6px 6px; }
+.nano-keys .nk { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #dbe4ee; }
+.nano-keys .nk b { background: #dbe4ee; color: #0f1720; font-weight: 400; padding: 0 1px; }
+@container bench (max-width: 640px) {
+  .nano-keys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.top-box:focus { outline: 0; }
+.top-screen { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 6px 8px; white-space: pre; font: inherit; color: #dbe4ee; }
+.top-screen .top-bar { background: #dbe4ee; color: #0f1720; }
+.top-foot { flex: none; padding: 3px 8px 6px; color: #8b97a6; font-family: var(--font); font-size: 0.78rem; }
+
+@media print {
+  body.gm5 { overflow: visible; }
+  .ch-nav .help-collapse { display: none; }
+}
+
+/* ---------------- Practicals 2 to 7: the pages of the site, in the top bar ---------------- */
+.progress-label { white-space: nowrap; }
+.page-nav { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 9px; background: #0b1d2d; border: 1px solid #23435c; flex: none; }
+.page-nav .pn-lead { color: #8fa8bb; font-size: 0.76rem; padding: 0 4px 0 8px; }
+.pn-link { min-width: 28px; height: 26px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: #cfe0ec; font-size: 0.84rem; font-weight: 650; text-decoration: none; font-variant-numeric: tabular-nums; }
+.pn-link:hover { background: #1c3a52; color: #fff; text-decoration: none; }
+.pn-link.on { background: #eaf2f8; color: #10263a; }
+.pn-link:focus-visible { outline: 2px solid #7fd67a; outline-offset: 1px; }
+@media (max-width: 1100px) {
+  .page-nav .pn-lead { display: none; }
+}
+@media (max-width: 760px) {
+  .page-nav { display: none; }
+}
+
+/* the read files: what is there, and a way to add them */
+.gm5-reads { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--panel-2); margin: 0.8em 0 1.2em; }
+.reads-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.reads-list li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; margin: 0; }
+.reads-list .rl-mark { grid-row: 1 / span 2; align-self: center; display: inline-flex; }
+.reads-list .rl-mark .ic { width: 16px; height: 16px; }
+.reads-list li.ok .rl-mark { color: var(--good); }
+.reads-list li.missing .rl-mark { color: var(--line-2); }
+.reads-list code { font-size: 0.82rem; overflow-wrap: anywhere; background: none; padding: 0; }
+.reads-list .rl-who { grid-column: 2; font-size: 0.8rem; color: var(--muted); }
+.reads-list .rl-size { grid-column: 3; grid-row: 1; font-size: 0.8rem; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.reads-list li.missing .rl-size { color: var(--muted); }
+.reads-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 1.5px dashed var(--line-2); border-radius: var(--radius-s); background: var(--panel); }
+.reads-drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.reads-msg { margin: 8px 0 0; font-size: 0.88rem; min-height: 1.3em; color: var(--ink-2); }
+.reads-msg:empty { display: none; }
+
+/* the commands that make a practical's starting files, for someone who skipped the one before */
+details.catchup { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); margin: 0.8em 0 1.2em; }
+details.catchup > summary { cursor: pointer; padding: 9px 14px; font-weight: 650; color: var(--ink-2); list-style-position: inside; }
+details.catchup > summary:hover { color: var(--accent); }
+details.catchup[open] > summary { border-bottom: 1px solid var(--line); }
+details.catchup > :not(summary) { margin-left: 14px; margin-right: 14px; }
+details.catchup > :last-child { margin-bottom: 12px; }
+
+/* the notebooks' AI buttons open the workbench's AI assistant, which these sites do not have */
+body.gm5 .nb-ai, body.gm5 .nb-fix { display: none !important; }
+
+/* the genome browser's help button opens the workbench's help pages, which this site does not have */
+.igv-bar .btn[title="Help for the genome browser"] { display: none; }
+
+/* ---------------- Practical 1: the boxes of the hidden word ---------------- */
+.word { display: flex; flex-wrap: wrap; gap: 6px 4px; margin: 0.8em 0 1.1em; }
+.wcell { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: text; }
+.wch { width: 32px; height: 38px; box-sizing: border-box; border: 1.5px solid var(--line-2); border-radius: 6px; background: #fff; text-align: center; font-family: var(--mono); font-size: 1.12rem; font-weight: 700; color: var(--ink); text-transform: uppercase; padding: 0; caret-color: var(--accent); }
+.wch:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.wnum { font-size: 0.66rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wcell.ok .wch { border-color: var(--good); background: var(--good-soft); color: var(--good); }
+.wcell.bad .wch { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.word-done { display: flex; align-items: center; gap: 6px; color: var(--good); font-weight: 650; }
+.word-done[hidden] { display: none; }
+.word-done .ic { width: 18px; height: 18px; }

@@ -1,0 +1,511 @@
+<!-- =====================================================================
+     0 · INTRODUCTION
+     ===================================================================== -->
+<section class="chapter" id="intro" data-num="0" data-title="Introduction" data-bench="terminal">
+  <h1>Pipelines and trio analysis</h1>
+  <div class="meta-row"><span class="pill time">About an hour and a half</span><span class="pill">On the course: Wednesday 14:30</span></div>
+  <p class="lede">In Practicals 2 to 5 you ran each step by hand for the proband. Now the parents' reads arrive, and instead of typing every command again you run them through a <b>pipeline</b>. Then you combine the three people's data and look for the variant that explains the proband's PAH.</p>
+  <ul>
+    <li><b>Part A</b>: run a Snakemake pipeline that takes each parent from raw reads to a gVCF, check its results, and, if you like, write a small pipeline of your own.</li>
+    <li><b>Part B</b>: genotype the family together, check that the samples are related as the pedigree says, and search for de novo, inherited and structural variants.</li>
+  </ul>
+  <p>The pipeline is the course pipeline rewritten with the programs of this site: fastp for trimming, BWA-MEM for alignment, samtools for duplicates and bcftools for the gVCF, the steps of Practicals 2 to 5. Part B uses bcftools as on the VM, with bcftools in place of GATK for the joint genotyping.</p>
+
+  <h2 id="learn">What you will learn</h2>
+  <ol>
+    <li>Run a Snakemake pipeline: a dry run, a diagram of the workflow, running it and running it again</li>
+    <li>Optionally, write Snakemake rules with inputs, outputs and wildcards</li>
+    <li>Genotype the gVCFs of a family together and annotate the result</li>
+    <li>Check that the samples are related as the pedigree says</li>
+    <li>Find de novo, inherited and recessive candidates, and prioritise them with a gene panel</li>
+    <li>Recognise a structural variant that the small-variant callers miss</li>
+  </ol>
+
+  <h2 id="before">Before you start</h2>
+  <p>You need the parents' four read files, and, for Part B, the proband's gVCF and BAM file from <a href="practical-5.html">Practicals 4 and 5</a>. If you have not added the parents' reads yet, add them here:</p>
+  <div class="gm5-reads" data-who="parents"></div>
+  <div class="activity">
+    <div class="act-t"><!--ICON:check-->Ready to start</div>
+    <ol class="steps">
+      <li data-task="p7-reads" data-check="reads:parents">The parents' reads are in <code>~/GM5_family/data/parents</code>.</li>
+      <li data-task="p7-in1" data-check="file:~/GM5_family/work/TRIO-A_2-1.g.vcf.gz.tbi">The proband's gVCF, <code>TRIO-A_2-1.g.vcf.gz</code>, and its index are in <code>~/GM5_family/work</code>.</li>
+      <li data-task="p7-in2" data-check="file:~/GM5_family/work/TRIO-A_2-1.dedup.bam.bai">So are <code>TRIO-A_2-1.dedup.bam</code> and its index.</li>
+    </ol>
+  </div>
+  <details class="catchup">
+    <summary>If you have not done Practicals 2 to 5</summary>
+    <p>These commands make the proband's BAM file and gVCF from the proband's reads, with the steps of Practicals 2 to 5. They take about three minutes. The proband's reads must be in <code>~/GM5_family/data/proband</code>: if they are not, add them on the <a href="index.html#reads">start page</a>.</p>
+    <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work
+cd ~/GM5_family/work
+fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
+RGID=$(zcat TRIO-A_2-1_R1.trim.paired.fastq.gz | head -1 | cut -d: -f1,2 | tr -d @ | tr : .)
+bwa mem -t 2 -R "@RG\tID:$RGID\tSM:TRIO-A_2-1\tLB:TRIO-A_2-1_lib1\tPL:ILLUMINA\tPU:$RGID" ../reference/GRCh38_GM5.fa.gz TRIO-A_2-1_R1.trim.paired.fastq.gz TRIO-A_2-1_R2.trim.paired.fastq.gz | samtools sort -o TRIO-A_2-1.bwa.bam -
+samtools index TRIO-A_2-1.bwa.bam
+samtools collate -O TRIO-A_2-1.bwa.bam | samtools fixmate -m - - | samtools sort - | samtools markdup - TRIO-A_2-1.dedup.bam
+samtools index TRIO-A_2-1.dedup.bam
+bcftools mpileup -g 10 -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed TRIO-A_2-1.dedup.bam -Oz -o TRIO-A_2-1.g.vcf.gz
+bcftools index -t TRIO-A_2-1.g.vcf.gz</pre>
+  </details>
+  <p>The questions are numbered Q7.1 to Q7.19; those of the optional section A3 are marked as optional.</p>
+  <div class="name-field"><label for="studentName"><b>Your name</b> (if you want it on your downloaded answers):</label> <input id="studentName" type="text" data-student-name autocomplete="name"></div>
+</section>
+
+<!-- =====================================================================
+     A1 · LAUNCH THE PIPELINE
+     ===================================================================== -->
+<section class="chapter" id="pipeline" data-num="A1" data-title="The pipeline" data-bench="terminal" hidden>
+  <h1>Launch the family pipeline</h1>
+  <div class="meta-row"><span class="pill time">About 20 minutes, most of it waiting</span><span class="pill">Q7.1</span></div>
+  <p class="lede">The pipeline is in <code>~/GM5_family/pipeline</code>. It has two files: <code>config.yaml</code> lists the samples and the paths to the reference and the resources, and <code>Snakefile</code> holds the rules.</p>
+  <pre class="code" data-run="term-run">cd ~/GM5_family/pipeline
+ls
+cat config.yaml</pre>
+  <p>Read the Snakefile with <code>less</code>: the arrow keys and the space bar scroll, and <span class="kbd">q</span> quits.</p>
+  <pre class="code" data-run="term">less Snakefile</pre>
+  <p>Each rule is a step you ran by hand for the proband: <code>trim</code> (fastp, Practical 2), <code>align</code> (BWA-MEM, Practical 3), <code>mark_duplicates</code> (samtools, Practical 4) and <code>gvcf</code> (bcftools mpileup, Practical 5). <code>summary</code> collects a few numbers from the reports into one table, as MultiQC did on the VM. Each rule says what it needs (<code>input</code>), what it makes (<code>output</code>) and how (<code>shell</code>); <code>{sample}</code> is a wildcard that Snakemake fills in with each sample's name.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->The pipeline's files</div>
+    <ol class="steps">
+      <li data-task="p7-config" data-auto="term:command line~cat config.yaml code=0">Look at <code>config.yaml</code>.</li>
+      <li data-task="p7-less" data-auto="term:command line~less Snakefile">Read the Snakefile with <code>less</code>.</li>
+    </ol>
+  </div>
+  <p>Before running a pipeline, always do a <b>dry run</b> (<code>-n</code>): Snakemake works out which jobs are needed and lists them without running anything. Then draw the workflow as a diagram, a directed acyclic graph (DAG), and open it in the Files tab:</p>
+  <pre class="code" data-run="term-run">snakemake -n
+snakemake --dag | dot -Tpng > dag.png
+open dag.png</pre>
+  <p class="hint">The <code>snakemake</code> of this terminal is a browser edition of Snakemake, written for the workbench: it reads Snakefiles as the real Snakemake does, for the features that the course uses, and runs the jobs in this terminal. It needs Python, which the browser fetches from the internet the first time, so the first command takes a little while.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Before running it</div>
+    <ol class="steps">
+      <li data-task="p7-dry" data-auto="term:command line~snakemake -n code=0">Do a dry run with <code>snakemake -n</code>. <button class="do showme" type="button" data-term="snakemake -n">show me</button></li>
+      <li data-task="p7-dag" data-auto="term:command line~--dag code=0">Draw the workflow into <code>dag.png</code>, and open it.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p7-q1" data-label="Q7.1">
+    <div class="q-text">How many jobs does the dry run list, and how many of them are <code>trim</code> jobs? Which rule has arrows coming into it from two different rules, and why?</div>
+    <div class="q-model"><p>Ten jobs: <code>trim</code>, <code>align</code>, <code>mark_duplicates</code> and <code>gvcf</code> once for each parent, then <code>summary</code> and <code>all</code>. Two are <code>trim</code> jobs. <code>summary</code> needs the fastp reports, made by <code>trim</code>, and the duplicate statistics, made by <code>mark_duplicates</code>, so it has arrows from both rules for both parents. <code>all</code> only lists what we want at the end.</p></div>
+  </div>
+  <p>Now run the pipeline. It takes about six minutes, and the terminal shows each job as it starts and finishes. While you wait, read the rules of the Snakefile again, or the next chapter.</p>
+  <pre class="code" data-run="term">snakemake --cores 1</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Run it</div>
+    <ol class="steps">
+      <li data-task="p7-run" data-check="file:~/GM5_family/pipeline/qc/summary.tsv">Run the pipeline with <code>snakemake --cores 1</code>, until it reports that all the steps are done. <button class="do showme" type="button" data-term="snakemake --cores 1">show me</button></li>
+    </ol>
+  </div>
+  <div class="callout info">
+    <div class="co-t"><!--ICON:info-->One terminal</div>
+    <p>On the VM you could open a second terminal and go on working while the pipeline ran. This site has one terminal, which is busy until the pipeline has finished. If you stop it with <span class="kbd">Ctrl</span>+<span class="kbd">C</span>, run <code>snakemake --cores 1</code> again later: Snakemake carries on from where it stopped.</p>
+  </div>
+</section>
+
+<!-- =====================================================================
+     A2 · THE PIPELINE'S RESULTS
+     ===================================================================== -->
+<section class="chapter" id="results" data-num="A2" data-title="Its results" data-bench="terminal" hidden>
+  <h1>Check the pipeline's results</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">Q7.2 and Q7.3</span></div>
+  <p class="lede">When Snakemake reports that all its steps are done, look at what it made.</p>
+  <pre class="code" data-run="term-run">cd ~/GM5_family/pipeline
+ls bam gvcf qc logs
+cat qc/summary.tsv</pre>
+  <p>fastp's report on each parent is there too: <code>open qc/TRIO-A_1-1.fastp.html</code>.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->What the pipeline made</div>
+    <ol class="steps">
+      <li data-task="p7-ls" data-auto="term:command line~ls bam gvcf code=0">List the pipeline's folders.</li>
+      <li data-task="p7-summary" data-auto="term:command line~qc/summary.tsv code=0">Read the summary table.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p7-q2" data-label="Q7.2">
+    <div class="q-text">How many read pairs did each parent have before trimming, and what fraction of each parent's reads were duplicates? How do they compare with the proband (Q2.4 and Q4.1)?</div>
+    <div class="q-model"><p>The columns of <code>qc/summary.tsv</code> give the pairs before and after trimming, and the fraction of duplicates that samtools markdup found (multiply by 100 for a percentage). The three people were sequenced in the same way, so the numbers should be similar; a sample with far fewer reads or far more duplicates than the others would need a closer look before you trust its variants.</p></div>
+  </div>
+  <p>Run the dry run again:</p>
+  <pre class="code" data-run="term">snakemake -n</pre>
+  <div class="q" data-q="p7-q3" data-label="Q7.3">
+    <div class="q-text">What does the dry run report now, and why? What would happen if you deleted <code>bam/TRIO-A_1-2.dedup.bam</code> and ran the pipeline again?</div>
+    <div class="q-model"><p>It reports that there is nothing to be done: every output is there, and newer than its inputs. If you deleted the father's marked BAM file, Snakemake would run <code>mark_duplicates</code> for the father again, and then every job that depends on its output: the father's <code>gvcf</code> and the <code>summary</code>. Nothing would be done again for the mother. That is how a pipeline repeats only what is needed.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     A3 · YOUR OWN SNAKEFILE (OPTIONAL)
+     ===================================================================== -->
+<section class="chapter" id="snakefile" data-num="A3" data-title="Your Snakefile" data-bench="terminal" hidden>
+  <h1>Write your own Snakefile</h1>
+  <div class="meta-row"><span class="pill ext">Optional</span><span class="pill time">About 25 minutes</span></div>
+  <div class="optional">
+    <p class="lede">Nothing later depends on this section. It shows how Snakemake decides what to run, by building a small pipeline one step at a time. Do it now if you have time, or come back to it later.</p>
+    <p>Make a practice folder with a copy of the mother's reads:</p>
+    <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work/snake_practice
+cd ~/GM5_family/work/snake_practice
+cp ../../data/parents/TRIO-A_1-1_R*.fastq.gz .
+ls
+snakemake --cores 1</pre>
+    <div class="q" data-q="p7-o2" data-label="Q7.4 (optional)">
+      <div class="q-text">What message does Snakemake print when you run it in this folder?</div>
+      <div class="q-model"><p>An error: there is no Snakefile in the folder, so Snakemake has nothing to run.</p></div>
+    </div>
+    <p>Open a text editor with <code>nano Snakefile</code> and type this first rule. Indentation matters: use four spaces. It makes fastp's report on the read 1 file, without changing the reads.</p>
+    <pre class="code">rule report_a_file:
+    shell:
+        "fastp -i TRIO-A_1-1_R1.fastq.gz -A -G -Q -L -h TRIO-A_1-1_R1.fastp.html -j TRIO-A_1-1_R1.fastp.json"</pre>
+    <p>Save the file (in nano, <span class="kbd">Ctrl</span>+<span class="kbd">O</span>, <span class="kbd">Enter</span>, then <span class="kbd">Ctrl</span>+<span class="kbd">X</span> to leave), then run Snakemake twice:</p>
+    <pre class="code" data-run="term-run">snakemake --cores 1
+snakemake --cores 1</pre>
+    <div class="q" data-q="p7-o3" data-label="Q7.5 (optional)">
+      <div class="q-text">What happens the second time you run it? Why is that a problem for big pipelines?</div>
+      <div class="q-model"><p>It runs fastp again. The rule does not say what it makes, so Snakemake cannot know that the work is done, and it runs the rule every time. In a big pipeline, that would mean repeating hours of work after every change.</p></div>
+    </div>
+    <p>Tell Snakemake what the rule needs and what it makes. Change the Snakefile to:</p>
+    <pre class="code">rule report_a_file:
+    input:
+        "TRIO-A_1-1_R1.fastq.gz"
+    output:
+        "TRIO-A_1-1_R1.fastp.html",
+        "TRIO-A_1-1_R1.fastp.json"
+    shell:
+        "fastp -i {input} -A -G -Q -L -h {output[0]} -j {output[1]}"</pre>
+    <pre class="code" data-run="term">snakemake --cores 1</pre>
+    <div class="q" data-q="p7-o4" data-label="Q7.6 (optional)">
+      <div class="q-text">What does Snakemake say now, and why? How did we know what the output files would be called?</div>
+      <div class="q-model"><p>That there is nothing to be done: the outputs exist and are newer than the input. We chose the names ourselves, with fastp's <code>-h</code> and <code>-j</code>; for a program that names its own outputs, the documentation says what they will be called. <code>{input}</code> and <code>{output[0]}</code> are filled in from the rule's input and first output.</p></div>
+    </div>
+    <p>There are three ways to make Snakemake run the job again. Try each:</p>
+    <pre class="code" data-run="term-run">snakemake --cores 1 -f
+rm TRIO-A_1-1_R1.fastp.html
+snakemake --cores 1
+touch TRIO-A_1-1_R1.fastq.gz
+snakemake --cores 1</pre>
+    <p class="hint"><code>-f</code> forces the rule to run. Deleting an output makes it out of date. <code>touch</code> gives the input a new time stamp, so the outputs look older than the input: this is what makes Snakemake run again exactly the steps affected when an input file changes.</p>
+    <p>Now make the rule work for <b>any</b> FASTQ file with a <b>wildcard</b>, and add a rule called <code>all</code> at the top that lists the files you want at the end. Snakemake runs the first rule by default, works out which jobs can make its inputs, and fills in the wildcard for each one:</p>
+    <pre class="code">rule all:
+    input:
+        "TRIO-A_1-1_R1.fastp.html",
+        "TRIO-A_1-1_R2.fastp.html"
+
+rule report:
+    input:
+        "{name}.fastq.gz"
+    output:
+        "{name}.fastp.html",
+        "{name}.fastp.json"
+    shell:
+        "fastp -i {input} -A -G -Q -L -h {output[0]} -j {output[1]}"</pre>
+    <pre class="code" data-run="term-run">snakemake --cores 1 -n
+snakemake --cores 1</pre>
+    <div class="q" data-q="p7-o5" data-label="Q7.7 (optional)">
+      <div class="q-text">In the dry run, what value does the wildcard <code>{name}</code> take for each job?</div>
+      <div class="q-model"><p><code>TRIO-A_1-1_R1</code> and <code>TRIO-A_1-1_R2</code>. Snakemake matched each file that <code>all</code> asks for against the output pattern <code>{name}.fastp.html</code>, and so worked out the value of <code>{name}</code> and the input it needs. (The report on R1 is already there, so only the R2 job may run.)</p></div>
+    </div>
+    <div class="q" data-q="p7-o6" data-label="Q7.8 (optional)">
+      <div class="q-text">Write a rule <code>trim</code> that trims the mother's pair of reads with fastp (as in Practical 2, with the adapter and quality options in one command), using the wildcard <code>{sample}</code> for the sample name, and add its outputs to rule <code>all</code>. Did your Snakefile run?</div>
+      <div class="q-model"><p>Compare your rule with rule <code>trim</code> in <code>~/GM5_family/pipeline/Snakefile</code>. The input is <code>{sample}_R1.fastq.gz</code> and <code>{sample}_R2.fastq.gz</code>, the outputs the two trimmed files (and the reports), and rule <code>all</code> asks for, say, <code>TRIO-A_1-1_R1.trim.paired.fastq.gz</code>. The adapter file is <code>../../resources/TruSeq3-PE-2.fa</code> from this folder. The real pipeline also uses <code>params:</code>, <code>log:</code> and the config file: look them up in the Snakemake documentation (<a href="https://snakemake.readthedocs.io" target="_blank" rel="noopener">snakemake.readthedocs.io</a>).</p></div>
+    </div>
+    <div class="activity">
+      <div class="act-t"><!--ICON:terminal-->Optional</div>
+      <ol class="steps">
+        <li data-task="p7-o-dir" data-auto="term:command line~cp ../../data/parents code=0">Make the practice folder with a copy of the mother's reads.</li>
+        <li data-task="p7-o-rule" data-check="file:~/GM5_family/work/snake_practice/Snakefile">Write a Snakefile with nano.</li>
+        <li data-task="p7-o-wild" data-check="file:~/GM5_family/work/snake_practice/TRIO-A_1-1_R2.fastp.html">Make the report on read 2 with the wildcard rule.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     B1 · JOINT GENOTYPING
+     ===================================================================== -->
+<section class="chapter" id="joint" data-num="B1" data-title="The family" data-bench="terminal" hidden>
+  <h1>Genotype the family together</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q7.9 and Q7.10</span></div>
+  <p class="lede">Everything in Part B runs from your working folder. You need three gVCFs: the proband's from Practical 5 and the parents' from the pipeline.</p>
+  <pre class="code" data-run="term-run">cd ~/GM5_family/work
+ls TRIO-A_2-1.g.vcf.gz ../pipeline/gvcf/</pre>
+  <p><code>bcftools merge -g</code> combines the three gVCFs, and <code>bcftools call</code> genotypes all three people together at every site where any of them may have a variant. Because the gVCFs record the evidence at every position, a parent who matches the reference at the proband's variant gets a real <code>0/0</code> genotype rather than a missing one. On the VM, GATK's CombineGVCFs and GenotypeGVCFs did this.</p>
+  <pre class="code" data-run="term-run">bcftools merge -g ../reference/GRCh38_GM5.fa.gz ../pipeline/gvcf/TRIO-A_1-1.g.vcf.gz ../pipeline/gvcf/TRIO-A_1-2.g.vcf.gz TRIO-A_2-1.g.vcf.gz -Oz -o TRIO-A.g.vcf.gz
+bcftools call -mv -f GQ -Oz -o TRIO-A.vcf.gz TRIO-A.g.vcf.gz
+bcftools query -l TRIO-A.vcf.gz
+bcftools view -H TRIO-A.vcf.gz | wc -l</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Joint genotyping</div>
+    <ol class="steps">
+      <li data-task="p7-merge" data-auto="term:command line~bcftools merge -g code=0">Merge the three gVCFs into <code>TRIO-A.g.vcf.gz</code>. It takes about 20 seconds.</li>
+      <li data-task="p7-call" data-auto="term:command line~bcftools call line~TRIO-A.vcf.gz code=0">Genotype the family into <code>TRIO-A.vcf.gz</code>.</li>
+      <li data-task="p7-samples" data-auto="term:command line~query -l code=0">List the samples.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p7-q9" data-label="Q7.9">
+    <div class="q-text">In what order are the samples in <code>TRIO-A.vcf.gz</code>, and how many variant records are there? Which sample is [0], [1] and [2] when bcftools counts from zero?</div>
+    <div class="q-model"><p>The order of the files given to <code>bcftools merge</code>: the mother (TRIO-A_1-1) is [0], the father (TRIO-A_1-2) is [1] and the proband (TRIO-A_2-1) is [2]. Every command of Part B relies on this order. <code>wc -l</code> gives the number of records.</p></div>
+  </div>
+
+  <h2 id="j-annotate">Normalise, add rs numbers and predict consequences</h2>
+  <p>Normalise the variants as in Practical 5, add the dbSNP identifiers (rs numbers) to the ID column, then use <code>bcftools csq</code> to predict the effect of each variant on the MANE Select transcripts of the genes in our regions:</p>
+  <pre class="code" data-run="term-run">bcftools norm -f ../reference/GRCh38_GM5.fa.gz -m -any TRIO-A.vcf.gz -Oz -o TRIO-A.norm.vcf.gz
+bcftools index -t TRIO-A.norm.vcf.gz
+bcftools annotate -a ../resources/dbsnp157_GM5.vcf.gz -c ID TRIO-A.norm.vcf.gz -Oz -o TRIO-A.annot.vcf.gz
+bcftools csq -f ../reference/GRCh38_GM5.fa.gz -g ../resources/GM5_MANE_genes.gff3.gz -p a TRIO-A.annot.vcf.gz -Oz -o TRIO-A.csq.vcf.gz
+bcftools index -t TRIO-A.csq.vcf.gz
+bcftools view -H TRIO-A.csq.vcf.gz | wc -l
+bcftools view -H -i 'ID!="."' TRIO-A.csq.vcf.gz | wc -l</pre>
+  <p class="hint">bcftools csq may report that some warnings were suppressed. They concern lines of the gene file without a reading-frame phase, and do not affect the results. <code>-p a</code> tells csq that the genotypes are not phased.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Annotate the family's variants</div>
+    <ol class="steps">
+      <li data-task="p7-norm" data-check="file:~/GM5_family/work/TRIO-A.norm.vcf.gz.tbi">Normalise and index.</li>
+      <li data-task="p7-annot" data-auto="term:command line~bcftools annotate code=0">Add the rs numbers.</li>
+      <li data-task="p7-csq" data-check="file:~/GM5_family/work/TRIO-A.csq.vcf.gz.tbi">Predict the consequences, and index <code>TRIO-A.csq.vcf.gz</code>.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p7-q10" data-label="Q7.10">
+    <div class="q-text">How many records are there after normalising, and how many now have an rs number? Does having an rs number mean that a variant is harmless?</div>
+    <div class="q-model"><p>No. An rs number means only that the variant has been seen and submitted to dbSNP before. dbSNP holds common harmless variants, but also rare ones and known pathogenic ones (BMPR2 c.2695C&gt;T of Practical 6 has one). Whether a variant is harmless depends on its frequency and on what is known about it, not on having an identifier.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     B2 · THE PEDIGREE
+     ===================================================================== -->
+<section class="chapter" id="pedigree" data-num="B2" data-title="Pedigree" data-bench="terminal" hidden>
+  <h1>Check the pedigree</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">Q7.11 and Q7.12</span></div>
+  <p class="lede">A <b>PED file</b> describes a family: one line for each person, with the family ID, the person's ID, their father, their mother, their sex (1 male, 2 female, 0 unknown) and their phenotype (1 unaffected, 2 affected, 0 unknown). Many programs for family analysis read one.</p>
+  <p>Create <code>TRIO-A.ped</code> with <code>nano TRIO-A.ped</code> and type these three lines, with spaces or tabs between the columns:</p>
+  <pre class="code">TRIO-A TRIO-A_2-1 TRIO-A_1-2 TRIO-A_1-1 0 2
+TRIO-A TRIO-A_1-2 0 0 1 1
+TRIO-A TRIO-A_1-1 0 0 2 1</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->The PED file</div>
+    <ol class="steps">
+      <li data-task="p7-ped" data-check="file:~/GM5_family/work/TRIO-A.ped">Write <code>TRIO-A.ped</code> with nano. <button class="do showme" type="button" data-term="nano TRIO-A.ped">show me</button></li>
+    </ol>
+  </div>
+  <div class="q" data-q="p7-q11" data-label="Q7.11">
+    <div class="q-text">Read the PED file back to yourself: who is the father, who is the mother, and why is the proband's sex 0?</div>
+    <div class="q-model"><p>TRIO-A_1-2 is the father (third column of the proband's line, and sex 1) and TRIO-A_1-1 the mother (fourth column, sex 2). The proband's sex is written as 0, unknown, because the course data do not give it; with chromosome X or Y in the data you could check it from the reads.</p></div>
+  </div>
+  <p>Before looking for a diagnosis, check that the samples really are related as the PED file says: mix-ups between samples happen in every laboratory. At a site with two alleles, a child's genotype breaks Mendel's rules when the child has an allele that neither parent has, or lacks an allele that a parent would have had to pass on:</p>
+  <table class="table">
+    <tr><th>Child</th><th>Parents</th><th>Why it is impossible</th></tr>
+    <tr><td>heterozygous (<code>0/1</code>)</td><td>both <code>0/0</code>, or both <code>1/1</code></td><td>the child has an allele from neither parent (a de novo variant does this too)</td></tr>
+    <tr><td>homozygous ALT (<code>1/1</code>)</td><td>either parent <code>0/0</code></td><td>that parent has no ALT allele to pass on</td></tr>
+    <tr><td>homozygous reference (<code>0/0</code>)</td><td>either parent <code>1/1</code></td><td>that parent has no reference allele to pass on</td></tr>
+  </table>
+  <p>On the VM, the bcftools plugin <code>+mendelian2</code> counted these. The bcftools of this site has no plugins, so count them with an expression: in bcftools, <code>RR</code> is homozygous reference, <code>AA</code> homozygous ALT and <code>het</code> heterozygous. The first command counts the sites where all three people have a genotype; the second counts the errors with the proband [2] as the child; the third pretends that the mother [0] is the child of the other two:</p>
+  <pre class="code" data-run="term-run">bcftools view -H -i 'GT[0]!="mis" &amp;&amp; GT[1]!="mis" &amp;&amp; GT[2]!="mis"' TRIO-A.csq.vcf.gz | wc -l
+bcftools view -H -i '(GT[2]="het" &amp;&amp; GT[0]="RR" &amp;&amp; GT[1]="RR") || (GT[2]="het" &amp;&amp; GT[0]="AA" &amp;&amp; GT[1]="AA") || (GT[2]="AA" &amp;&amp; (GT[0]="RR" || GT[1]="RR")) || (GT[2]="RR" &amp;&amp; (GT[0]="AA" || GT[1]="AA"))' TRIO-A.csq.vcf.gz | wc -l
+bcftools view -H -i '(GT[0]="het" &amp;&amp; GT[1]="RR" &amp;&amp; GT[2]="RR") || (GT[0]="het" &amp;&amp; GT[1]="AA" &amp;&amp; GT[2]="AA") || (GT[0]="AA" &amp;&amp; (GT[1]="RR" || GT[2]="RR")) || (GT[0]="RR" &amp;&amp; (GT[1]="AA" || GT[2]="AA"))' TRIO-A.csq.vcf.gz | wc -l</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Mendelian errors</div>
+    <ol class="steps">
+      <li data-task="p7-mend" data-auto="term:command line~GT[2]=&quot;het&quot; line~GT[0]=&quot;RR&quot; code=0">Count the Mendelian errors with the proband as the child.</li>
+      <li data-task="p7-mend2" data-auto="term:command line~GT[0]=&quot;het&quot; line~GT[1]=&quot;RR&quot; code=0">Count them again with the mother as the child.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p7-q12" data-label="Q7.12">
+    <div class="q-text">How many sites have a genotype for all three people? How many Mendelian errors are there with the correct pedigree, and how many when the mother is treated as the child? What does this tell you?</div>
+    <div class="q-model"><p>With the correct pedigree, the errors should be a small fraction of the sites. They come from genotyping errors (a heterozygous parent called <code>0/0</code> where the reads are few, for example) and from the de novo variants that you look for next. With the wrong pedigree there are many times more errors, because the genotypes of unrelated, or wrongly ordered, people do not follow Mendel's rules. A count like the second is what you expect when the samples are who the PED file says they are; a count like the third would mean a sample mix-up or a wrong pedigree, and the analysis should stop until it is resolved.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     B3 · DE NOVO VARIANTS
+     ===================================================================== -->
+<section class="chapter" id="denovo" data-num="B3" data-title="De novo" data-bench="terminal" hidden>
+  <h1>Look for de novo variants</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q7.13 and Q7.14</span></div>
+  <p class="lede">A <b>de novo</b> variant is present in the child but in neither parent. Using the sample order of Q7.9, select the sites where the proband [2] is heterozygous and both parents [0] and [1] are homozygous for the reference:</p>
+  <pre class="code" data-run="term-run">bcftools view -i 'GT[2]="het" &amp;&amp; GT[0]="ref" &amp;&amp; GT[1]="ref"' TRIO-A.csq.vcf.gz -Oz -o TRIO-A.denovo_all.vcf.gz
+bcftools view -H TRIO-A.denovo_all.vcf.gz | wc -l</pre>
+  <p>Most of these will be errors: a parent's allele missed because there were few reads, or a messy repeat. Add quality requirements: a genotype quality of at least 20 and a depth of at least 10 in <b>all three</b> people:</p>
+  <pre class="code" data-run="term-run">bcftools view -i 'GT[2]="het" &amp;&amp; GT[0]="ref" &amp;&amp; GT[1]="ref" &amp;&amp; MIN(FMT/GQ)&gt;=20 &amp;&amp; MIN(FMT/DP)&gt;=10' TRIO-A.csq.vcf.gz -Oz -o TRIO-A.denovo.vcf.gz
+bcftools query -f '%CHROM\t%POS\t%ID\t%REF\t%ALT\t[%GT:%AD:%GQ ]\t%BCSQ\n' TRIO-A.denovo.vcf.gz</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Candidate de novo variants</div>
+    <ol class="steps">
+      <li data-task="p7-dn-all" data-auto="term:command line~TRIO-A.denovo_all.vcf.gz code=0">Select every site where the proband is heterozygous and both parents are not.</li>
+      <li data-task="p7-dn" data-auto="term:command line~MIN(FMT/GQ) line~TRIO-A.denovo.vcf.gz code=0">Add the quality requirements.</li>
+      <li data-task="p7-dn-q" data-auto="term:command line~bcftools query line~TRIO-A.denovo.vcf.gz code=0">List the candidates, with each person's genotype, allele depths and genotype quality.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p7-q13" data-label="Q7.13">
+    <div class="q-text">How many candidate de novo variants are there before and after the quality requirements? How many of those that remain change a protein? (Look at the last column, the consequence from bcftools csq.)</div>
+    <div class="q-model"><p>Count the records of the two files. In the last column, a consequence such as <code>intron</code> or a dot (no gene) does not change a protein; <code>missense</code>, <code>frameshift</code>, <code>stop_gained</code> or a splice site does. A typical person has about 70 new variants in the whole genome, only one or two in coding sequence, so in 1.6 Mb you would expect almost none: most candidates are errors.</p></div>
+  </div>
+  <p>Never trust a de novo call without looking at the reads. Load the three people's BAM files into the Genome browser tab, then type the position of a candidate in its box (for example <code>chr2:202,300,000</code>, with the chromosome and position of your candidate):</p>
+  <pre class="code" data-run="term">igv TRIO-A_2-1.dedup.bam ../pipeline/bam/TRIO-A_1-1.dedup.bam ../pipeline/bam/TRIO-A_1-2.dedup.bam</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:genome-->Three people's reads</div>
+    <ol class="steps">
+      <li data-task="p7-igv" data-auto="term:command line~igv line~TRIO-A_1-2.dedup.bam code=0">Load the three BAM files into the genome browser.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p7-q14" data-label="Q7.14">
+    <div class="q-text">Choose the candidate de novo variant that changes a protein, if there is one (or another candidate), and go to its position. What do you see in each person's reads? Do you believe the variant is de novo?</div>
+    <div class="q-model"><p>A convincing de novo variant is seen in about half of the proband's reads, on both strands, in reads with a good MAPQ, and in none of the parents' reads, where both parents have plenty of reads. If a parent has even a few reads with the allele, the variant may be inherited, or the parent may be mosaic. A candidate in a repeat, with low MAPQ or reads on one strand, is more likely an error. A de novo variant that matters for a diagnosis is confirmed by another method, such as Sanger sequencing, and the samples' identities are checked (the pedigree check of chapter B2 does part of that).</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     B4 · INHERITED VARIANTS AND THE GENE PANEL
+     ===================================================================== -->
+<section class="chapter" id="inherited" data-num="B4" data-title="Inherited" data-bench="terminal" hidden>
+  <h1>Inherited variants and the gene panel</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q7.15 to Q7.17</span></div>
+  <p class="lede">A de novo variant is not the only possible explanation. Make a file of the family's variants that change a protein: missense, frameshift, stop-gain, or a splice donor or acceptor site.</p>
+  <p>In the expression, <code>~</code> means <i>matches the pattern</i>, <code>\|</code> means <i>or</i>, and <code>splice_[ad]</code> matches both <code>splice_acceptor</code> and <code>splice_donor</code>:</p>
+  <pre class="code" data-run="term-run">bcftools view -i 'INFO/BCSQ~"missense\|frameshift\|stop_gained\|splice_[ad]"' TRIO-A.csq.vcf.gz -Oz -o TRIO-A.protein.vcf.gz
+bcftools query -f '%CHROM\t%POS\t%ID\t%REF\t%ALT\t[%GT ]\t%BCSQ\n' TRIO-A.protein.vcf.gz | cut -c1-200</pre>
+  <p>Now ask which of these the proband inherited, and from whom. Heterozygous in the proband and present in the mother only:</p>
+  <pre class="code" data-run="term">bcftools view -H -i 'GT[2]="het" &amp;&amp; GT[0]="alt" &amp;&amp; GT[1]="ref"' TRIO-A.protein.vcf.gz | cut -f 1-5</pre>
+  <p>Present in the father only:</p>
+  <pre class="code" data-run="term">bcftools view -H -i 'GT[2]="het" &amp;&amp; GT[1]="alt" &amp;&amp; GT[0]="ref"' TRIO-A.protein.vcf.gz | cut -f 1-5</pre>
+  <p>Homozygous in the proband with both parents heterozygous carriers (a recessive pattern), first among all variants and then among those that change a protein:</p>
+  <pre class="code" data-run="term-run">bcftools view -H -i 'GT[2]="AA" &amp;&amp; GT[0]="het" &amp;&amp; GT[1]="het"' TRIO-A.csq.vcf.gz | wc -l
+bcftools view -H -i 'GT[2]="AA" &amp;&amp; GT[0]="het" &amp;&amp; GT[1]="het"' TRIO-A.protein.vcf.gz | wc -l</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Inheritance</div>
+    <ol class="steps">
+      <li data-task="p7-prot" data-auto="term:command line~TRIO-A.protein.vcf.gz line~BCSQ~ code=0">Make <code>TRIO-A.protein.vcf.gz</code>, the variants that change a protein, and list them.</li>
+      <li data-task="p7-mat" data-auto="term:command line~GT[0]=&quot;alt&quot; line~GT[1]=&quot;ref&quot; code=0">List those inherited from the mother.</li>
+      <li data-task="p7-pat" data-auto="term:command line~GT[1]=&quot;alt&quot; line~GT[0]=&quot;ref&quot; code=0">List those inherited from the father.</li>
+      <li data-task="p7-rec" data-auto="term:command line~GT[2]=&quot;AA&quot; code=0">Count the recessive candidates.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p7-q15" data-label="Q7.15">
+    <div class="q-text">How many variants that change a protein are there in the family, and how many does the proband carry? Which did the proband inherit from the mother, which from the father, and are there any recessive candidates?</div>
+    <div class="q-model"><p>Read them from the list and the three commands. The genotype columns are in the order mother, father, proband. A variant that the proband shares with an unaffected parent is less likely to cause the disease on its own, although PAH can be incompletely penetrant: a parent can carry a BMPR2 variant, for example, without being ill.</p></div>
+  </div>
+  <div class="q" data-q="p7-q16" data-label="Q7.16">
+    <div class="q-text">Look up the inherited variants that change a protein in gnomAD (<a href="https://gnomad.broadinstitute.org" target="_blank" rel="noopener">gnomad.broadinstitute.org</a>), or in your VEP results from Practical 6. How common is each? Is any of them a convincing cause of the proband's PAH?</div>
+    <div class="q-model"><p>A variant carried by more than a small fraction of people (well above 1 in 10,000 for a rare disease such as PAH) is very unlikely to cause it on its own, however it changes the protein. A gene that is not known to be involved in PAH makes a variant a weaker candidate too.</p></div>
+  </div>
+
+  <h2 id="i-panel">Prioritise with a gene panel</h2>
+  <p>Clinicians usually start from the patient's features, recorded as HPO terms, and a list of genes to look at first. For PAH (HPO term HP:0002092), the NHS uses the PanelApp <b>Pulmonary arterial hypertension</b> panel; <code>PAH_PanelApp_green_genes.txt</code> lists its 13 green (diagnostic-grade) genes. Keep the proband's protein-changing variants in those genes:</p>
+  <pre class="code" data-run="term-run">cat ../resources/PAH_PanelApp_green_genes.txt
+bcftools query -i 'GT[2]="alt"' -f '%CHROM\t%POS\t%REF\t%ALT\t%BCSQ\n' TRIO-A.protein.vcf.gz | grep -w -F -f ../resources/PAH_PanelApp_green_genes.txt | cut -c1-160</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->The gene panel</div>
+    <ol class="steps">
+      <li data-task="p7-panel" data-auto="term:command line~PAH_PanelApp_green_genes.txt line~TRIO-A.protein.vcf.gz code=0">Keep the proband's protein-changing variants in the green PAH genes.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p7-q17" data-label="Q7.17">
+    <div class="q-text">Which of the proband's protein-changing variants fall in a green PAH gene?</div>
+    <div class="q-model"><p>The lines that the last command prints. <code>grep -w -F -f</code> keeps the lines that contain any of the gene names in the file as a whole word, so a variant in another gene whose name only contains one of them is not kept.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     B5 · A STRUCTURAL VARIANT
+     ===================================================================== -->
+<section class="chapter" id="sv" data-num="B5" data-title="Structural" data-bench="terminal" hidden>
+  <h1>A variant the callers miss</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q7.18</span></div>
+  <p class="lede">In Practical 4 you looked along WDR53 in the proband's reads. Changes longer than a few dozen bases are not reported by the small-variant callers, so look at the reads of all three people there.</p>
+  <p>In the Genome browser tab, with the three BAM files of chapter B3 loaded, type <code>WDR53</code> in the box. In each person's reads track, open the gear, tick <i>View as pairs</i>, and under <i>Color by</i> choose <i>insert size (TLEN)</i>.</p>
+  <p>Then measure the depth of each person in a window of about 500 bases inside any stretch that looks unusual, and in a window of the same size nearby that looks normal. This command gives the mean depth of each person in one window; the three columns after the position are the mother's, the father's and the proband's depth, in the order the files are given. Type it with <b>Type it</b>, replace <code>START</code> and <code>END</code> with the window's first and last position on chr3, and run it, once for each window:</p>
+  <pre class="code" data-run="term">samtools depth -a -r chr3:START-END ../pipeline/bam/TRIO-A_1-1.dedup.bam ../pipeline/bam/TRIO-A_1-2.dedup.bam TRIO-A_2-1.dedup.bam | awk '{m += $3; f += $4; p += $5} END {print "mother", m/NR, "father", f/NR, "proband", p/NR}'</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Depth in two windows</div>
+    <ol class="steps">
+      <li data-task="p7-depth" data-auto="term:command line~samtools depth line~TRIO-A_1-2.dedup.bam code=0">Measure each person's depth in a window inside the unusual stretch.</li>
+      <li data-task="p7-depth2">Measure it in a normal window nearby.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p7-q18" data-label="Q7.18">
+    <div class="q-text">What did you find in WDR53, and who in the family carries it? Give the evidence from the genome browser and from the depths. Why is it not in <code>TRIO-A.vcf.gz</code>, what kind of program would you need to call it, and is it likely to explain the proband's PAH?</div>
+    <div class="q-model"><p>A heterozygous deletion shows as a stretch where a carrier's depth is about half of the depth in a normal window, while a person without it keeps their normal depth there; read pairs that span it align too far apart for the library's insert size, and reads stop at its two ends. Compare each person's two windows, rather than one person with another, because people are sequenced to different depths. The small-variant callers look at the bases of reads aligned to the reference, one position at a time; a change of hundreds or thousands of bases needs a structural variant caller, which uses split reads, discordant pairs and depth (Delly, Manta or a copy-number caller). Whether it could explain the PAH depends on the gene (is WDR53 known in PAH?), on what the change removes, and on whether an unaffected parent carries it too.</p></div>
+  </div>
+  <p>The optional Part 1 of Going further calls structural variants in the three people with Delly.</p>
+</section>
+
+<!-- =====================================================================
+     B6 · BRING IT TOGETHER
+     ===================================================================== -->
+<section class="chapter" id="together" data-num="B6" data-title="Together" data-bench="terminal" hidden>
+  <h1>Bring it together</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">Q7.19</span></div>
+  <p class="lede">Put the proband's candidate variants side by side, then decide which one you would take to the next day's session on the PAH cohort.</p>
+  <p>For each candidate from chapters B3 to B5, note:</p>
+  <table class="table">
+    <tr><th>Variant</th><th>Gene</th><th>Type</th><th>Inheritance</th><th>Green PAH gene?</th><th>Candidate?</th></tr>
+    <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+  <div class="q" data-q="p7-table" data-label="Your table" data-rows="6">
+    <div class="q-text">Write your table here, one candidate on each line: variant, gene, type, inheritance, green PAH gene or not, and whether it is a candidate.</div>
+  </div>
+  <div class="q" data-q="p7-q19" data-label="Q7.19">
+    <div class="q-text">Which variant is the best candidate to explain the proband's PAH, and why? What would you want to know next?</div>
+    <div class="q-model"><p>The best candidate is a variant that is rare in the population, clearly changes the protein, lies in a gene known to cause PAH (a green gene of the panel), and fits the family: for a proband with unaffected parents, a de novo variant fits especially well. Before reporting it you would confirm it by another method and check the samples, look up the gene and the variant in ClinVar and the literature, classify it with the ACMG/AMP criteria, and ask whether the gene's variants are seen more often in people with PAH than in others, which is the question of the cohort session.</p></div>
+  </div>
+  <h2 id="summary">Summary</h2>
+  <p>You ran a reproducible pipeline for two new samples, genotyped the family together, confirmed the pedigree, and narrowed the family's thousands of variants down to a few candidates. You also saw a structural variant that only the reads reveal. That is the analysis of a trio, from raw reads to a candidate diagnosis.</p>
+</section>
+
+<!-- =====================================================================
+     ★ · GOING FURTHER
+     ===================================================================== -->
+<section class="chapter" id="further" data-num="C" data-title="Going further" data-bench="terminal" hidden>
+  <h1>Going further</h1>
+  <div class="meta-row"><span class="pill ext">Extension</span><span class="pill time">About 30 minutes</span></div>
+  <div class="optional">
+    <h2 id="g-delly">Part 1: call structural variants with Delly</h2>
+    <p>Delly finds structural variants from read pairs that align too far apart or the wrong way round, and from split reads. In Delly 2 the command for short reads is <code>delly sr</code> (older versions use <code>delly call</code>). Call structural variants in all three people at once, then list the calls that pass Delly's filters:</p>
+    <pre class="code" data-run="term-run">delly sr -g ../reference/GRCh38_GM5.fa.gz -o TRIO-A.delly.bcf TRIO-A_2-1.dedup.bam ../pipeline/bam/TRIO-A_1-1.dedup.bam ../pipeline/bam/TRIO-A_1-2.dedup.bam
+bcftools query -i 'FILTER="PASS"' -f '%CHROM\t%POS\t%INFO/END\t%INFO/SVTYPE\t[%GT ]\n' TRIO-A.delly.bcf</pre>
+    <p>The genotypes are in the order of the BAM files given: proband, mother, father. Look in the list for what you found in WDR53. Do Delly's genotypes agree with what you saw in the genome browser? What do you make of the other calls?</p>
+
+    <h2 id="g-joint">Part 2: call the trio from the three BAM files at once</h2>
+    <p>Instead of merging gVCFs, mpileup can read the three BAM files together. Call the trio this way, find the de novo candidates again, and compare them with those of chapter B3:</p>
+    <pre class="code" data-run="term-run">bcftools mpileup -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed ../pipeline/bam/TRIO-A_1-1.dedup.bam ../pipeline/bam/TRIO-A_1-2.dedup.bam TRIO-A_2-1.dedup.bam | bcftools call -mv -f GQ -Oz -o TRIO-A.joint.vcf.gz
+bcftools view -i 'GT[2]="het" &amp;&amp; GT[0]="ref" &amp;&amp; GT[1]="ref" &amp;&amp; MIN(FMT/GQ)&gt;=20 &amp;&amp; MIN(FMT/DP)&gt;=10' TRIO-A.joint.vcf.gz | bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t[%GT:%AD ]\n'</pre>
+    <p>It takes about two minutes. Calling the samples together lets the caller use the evidence of all three at each site. Do you get the same candidates?</p>
+
+    <h2 id="g-proband">Part 3: run the proband through the pipeline too</h2>
+    <p>Copy the pipeline folder, add the proband to the samples in <code>config.yaml</code> with the flowcell and lane of Q2.3 (for example <code>TRIO-A_2-1: FLOWCELL.LANE</code>, with your values), and point <code>reads_dir</code> at a folder that holds all six FASTQ files:</p>
+    <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/data/all
+cp ~/GM5_family/data/proband/*.fastq.gz ~/GM5_family/data/parents/*.fastq.gz ~/GM5_family/data/all/
+cp -r ~/GM5_family/pipeline ~/GM5_family/pipeline_all
+cd ~/GM5_family/pipeline_all
+rm -rf bam gvcf qc logs trimmed</pre>
+    <p>Edit <code>config.yaml</code> with <code>nano config.yaml</code>, run <code>snakemake -n</code> and then <code>snakemake --cores 1</code> (about nine minutes, as the parents' jobs run again in the new folder). Does the proband's pipeline gVCF give the same variants as the one you made by hand? (Hint: <code>bcftools call</code> on each, then <code>bcftools isec</code>.)</p>
+    <div class="activity">
+      <div class="act-t"><!--ICON:terminal-->Optional</div>
+      <ol class="steps">
+        <li data-task="p7-g-delly" data-auto="term:command line~delly sr code=0">Call structural variants with Delly.</li>
+        <li data-task="p7-g-joint" data-auto="term:command line~TRIO-A.joint.vcf.gz code=0">Call the trio from the three BAM files.</li>
+        <li data-task="p7-g-all" data-check="file:~/GM5_family/pipeline_all/gvcf/TRIO-A_2-1.g.vcf.gz">Run the proband through the pipeline.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     ★ · COMMANDS
+     ===================================================================== -->
+<section class="chapter" id="commands" data-num="★" data-title="Commands" data-bench="terminal" hidden>
+  <h1>The commands of this practical</h1>
+  <p class="lede">The main commands above, in one place.</p>
+  <table class="table">
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>snakemake -n</code></td><td>A dry run: list the jobs without running them</td></tr>
+    <tr><td><code>snakemake --dag | dot -Tpng &gt; dag.png</code></td><td>Draw the workflow</td></tr>
+    <tr><td><code>snakemake --cores 1</code>, <code>-f</code></td><td>Run the pipeline; force a rule to run again</td></tr>
+    <tr><td><code>bcftools merge -g REF A.g.vcf.gz B.g.vcf.gz … -Oz -o all.g.vcf.gz</code></td><td>Combine gVCFs</td></tr>
+    <tr><td><code>bcftools call -mv -f GQ</code></td><td>Genotype them together</td></tr>
+    <tr><td><code>bcftools annotate -a dbsnp.vcf.gz -c ID</code></td><td>Add rs numbers</td></tr>
+    <tr><td><code>bcftools csq -f REF -g GENES.gff3.gz -p a</code></td><td>Predict consequences on the transcripts</td></tr>
+    <tr><td><code>bcftools view -i 'GT[2]="het" &amp;&amp; GT[0]="ref" &amp;&amp; GT[1]="ref"'</code></td><td>Select by each person's genotype</td></tr>
+    <tr><td><code>MIN(FMT/GQ)&gt;=20 &amp;&amp; MIN(FMT/DP)&gt;=10</code></td><td>The same quality in every person</td></tr>
+    <tr><td><code>grep -w -F -f GENES.txt</code></td><td>Keep the lines that name a gene of a list</td></tr>
+    <tr><td><code>samtools depth -a -r REGION A.bam B.bam C.bam</code></td><td>The depth of several people, position by position</td></tr>
+    <tr><td><code>delly sr -g REF -o out.bcf A.bam B.bam C.bam</code></td><td>Call structural variants</td></tr>
+  </table>
+</section>

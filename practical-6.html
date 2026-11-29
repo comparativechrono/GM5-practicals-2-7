@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GM5 Practical 6: annotating variants with Ensembl VEP</title>
+<meta name="description" content="GM5 Bioinformatics: the practicals from the proband's reads to the trio analysis, in a terminal that runs in your browser, for revision after the course.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect x='4' y='4' width='120' height='120' rx='26' fill='%2320384E'/%3E%3Crect x='21' y='23' width='27' height='27' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Ccircle cx='93' cy='36.5' r='13.5' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Cpath d='M48 36.5H79.5M64 36.5V75' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Crect x='49' y='75' width='30' height='30' fill='%2362D5BD'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/vendor/codemirror/codemirror.css">
+<link rel="stylesheet" href="assets/css/app.css">
+<link rel="stylesheet" href="assets/css/genomics.css">
+<link rel="stylesheet" href="assets/css/nb-ai.css">
+<link rel="stylesheet" href="assets/css/pipe.css">
+<link rel="stylesheet" href="assets/css/wb.css">
+<link rel="stylesheet" href="assets/css/gm5.css">
+</head>
+<body class="gm5 gm5-27" data-page="p6" data-title="Practical 6: annotating variants with Ensembl VEP" data-answers="show" data-nb-lang="python">
+<div class="app">
+
+  <header class="topbar">
+    <button class="tbtn top-toggle" id="helpToggle" type="button" title="Show or hide the instructions (Ctrl+\)" aria-controls="helpPane" aria-expanded="true"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+    <a class="brand" href="index.html" title="GM5 Practicals 2 to 7: start here">
+      <svg class="brand-mark" viewBox="0 0 128 128" aria-hidden="true"><rect x="4" y="4" width="120" height="120" rx="26" fill="#20384E"/><rect x="21" y="23" width="27" height="27" fill="none" stroke="#F5FAFC" stroke-width="7"/><circle cx="93" cy="36.5" r="13.5" fill="none" stroke="#F5FAFC" stroke-width="7"/><path d="M48 36.5H79.5M64 36.5V75" fill="none" stroke="#F5FAFC" stroke-width="7"/><rect x="49" y="75" width="30" height="30" fill="#62D5BD"/></svg>
+      <div>
+        <div class="brand-title">GM5 Practicals 2 to 7</div>
+        <div class="brand-sub">Practical 6: annotating variants with Ensembl VEP</div>
+      </div>
+    </a>
+    <nav class="page-nav" aria-label="The practicals"><a class="pn-link" href="index.html" title="Start here: adding the reads, and how this site differs from the course VM" aria-label="Start here: adding the reads, and how this site differs from the course VM">Start</a><span class="pn-lead">Practical</span><a class="pn-link" href="practical-2.html" title="Practical 2: quality control of the proband's reads" aria-label="Practical 2: quality control of the proband's reads">2</a><a class="pn-link" href="practical-3.html" title="Practical 3: alignment to the reference genome" aria-label="Practical 3: alignment to the reference genome">3</a><a class="pn-link" href="practical-4.html" title="Practical 4: BAM refinement, coverage and IGV" aria-label="Practical 4: BAM refinement, coverage and IGV">4</a><a class="pn-link" href="practical-5.html" title="Practical 5: variant calling and filtering" aria-label="Practical 5: variant calling and filtering">5</a><a class="pn-link on" href="practical-6.html" title="Practical 6: annotating variants with Ensembl VEP" aria-current="page" aria-label="Practical 6: annotating variants with Ensembl VEP">6</a><a class="pn-link" href="practical-7.html" title="Practical 7: pipelines and trio analysis" aria-label="Practical 7: pipelines and trio analysis">7</a></nav>
+    <div class="spacer"></div>
+    <div class="progress-wrap" title="Steps and questions done on this page (saved in this browser)"><span class="progress-label">0% done</span><div class="progress"><i></i></div></div>
+    <span class="store-status" id="storeStatus" title="Your files are kept in this browser, on this computer"></span>
+    <button class="btn" id="answersBtn" type="button" title="Download or copy your answers"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg><span>My answers</span></button>
+    <button class="btn" id="userBtn" type="button" title="Your name in the terminal"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="user-name">user</span></button>
+    <button class="btn" id="projectBtn" type="button" title="Download all your files, add files, or start afresh"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H7l-4 9z"/><path d="M3 19l3.5-8H22l-3.5 8z"/></svg><span>My files</span></button>
+    <button class="btn" id="fullBtn" type="button" title="Full screen"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Full screen</span></button>
+  </header>
+
+  <div class="main">
+    <aside class="tut help-pane" id="helpPane" aria-label="Instructions">
+      <nav class="ch-nav" aria-label="Chapters"><button class="icon-btn help-collapse" id="helpCollapse" type="button" title="Hide the instructions, so that the workbench fills the window (Ctrl+\)"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg></button></nav>
+<!-- =====================================================================
+     0 · INTRODUCTION
+     ===================================================================== -->
+<section class="chapter" id="intro" data-num="0" data-title="Introduction" data-bench="terminal">
+  <h1>Annotating variants with Ensembl VEP</h1>
+  <div class="meta-row"><span class="pill time">About an hour</span><span class="pill">On the course: Wednesday 10:00</span><span class="pill">Needs the internet</span></div>
+  <p class="lede">A list of variants means little until each one is annotated: which genes and transcripts it falls in, what it does to them, how common it is in the population, and what is already known about it. You annotate the proband's variants with the Ensembl Variant Effect Predictor (VEP), and use the annotations to pick out the few variants worth a closer look.</p>
+  <p>On the course, this session was run by the Ensembl team. This page was written for the site and is not the course session: it uses VEP through Ensembl's REST API, a service that programs can ask questions over the web, first from the Databases tab on the right and then from the terminal.</p>
+
+  <h2 id="learn">What you will learn</h2>
+  <ol>
+    <li>Explain what VEP reports for a variant: consequences, impact, transcripts, HGVS names, frequencies and known clinical significance</li>
+    <li>Annotate a single variant with VEP in the Databases tab</li>
+    <li>Ask Ensembl's REST API for VEP annotations from the terminal, and read the JSON answer with jq</li>
+    <li>Annotate the proband's coding variants and pick out the rare ones that change a protein</li>
+  </ol>
+
+  <h2 id="before">Before you start</h2>
+  <p>This practical starts from the filtered variants of <a href="practical-5.html">Practical 5</a>, and needs the internet.</p>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12l5 5L20 7"/></svg>Ready to start</div>
+    <ol class="steps">
+      <li data-task="p6-in1" data-check="file:~/GM5_family/work/TRIO-A_2-1.filtered.vcf.gz"><code>TRIO-A_2-1.filtered.vcf.gz</code> is in <code>~/GM5_family/work</code>.</li>
+      <li data-task="p6-in2" data-check="file:~/GM5_family/work/TRIO-A_2-1.filtered.vcf.gz.tbi">Its index, <code>TRIO-A_2-1.filtered.vcf.gz.tbi</code>, is there too.</li>
+    </ol>
+  </div>
+  <details class="catchup">
+    <summary>If you have not done Practicals 2 to 5</summary>
+    <p>These commands make <code>TRIO-A_2-1.filtered.vcf.gz</code> from the proband's reads, with the steps of Practicals 2 to 5. They take about four minutes. The proband's reads must be in <code>~/GM5_family/data/proband</code>: if they are not, add them on the <a href="index.html#reads">start page</a>.</p>
+    <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work
+cd ~/GM5_family/work
+fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
+RGID=$(zcat TRIO-A_2-1_R1.trim.paired.fastq.gz | head -1 | cut -d: -f1,2 | tr -d @ | tr : .)
+bwa mem -t 2 -R "@RG\tID:$RGID\tSM:TRIO-A_2-1\tLB:TRIO-A_2-1_lib1\tPL:ILLUMINA\tPU:$RGID" ../reference/GRCh38_GM5.fa.gz TRIO-A_2-1_R1.trim.paired.fastq.gz TRIO-A_2-1_R2.trim.paired.fastq.gz | samtools sort -o TRIO-A_2-1.bwa.bam -
+samtools index TRIO-A_2-1.bwa.bam
+samtools collate -O TRIO-A_2-1.bwa.bam | samtools fixmate -m - - | samtools sort - | samtools markdup - TRIO-A_2-1.dedup.bam
+samtools index TRIO-A_2-1.dedup.bam
+bcftools mpileup -g 10 -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed TRIO-A_2-1.dedup.bam -Oz -o TRIO-A_2-1.g.vcf.gz
+bcftools index -t TRIO-A_2-1.g.vcf.gz
+bcftools call -mv -f GQ -Oz -o TRIO-A_2-1.vcf.gz TRIO-A_2-1.g.vcf.gz
+bcftools filter -s QUAL30 -e 'QUAL&lt;30' TRIO-A_2-1.vcf.gz -Ou | bcftools filter -m+ -s DP10 -e 'INFO/DP&lt;10' -Ou - | bcftools filter -m+ -s MQ40 -e 'INFO/MQ&lt;40' -Ou - | bcftools filter -m+ -s StrandBias -e 'TYPE="snp" &amp;&amp; DP4[2]+DP4[3]&gt;=4 &amp;&amp; (DP4[2]=0 || DP4[3]=0)' -Oz -o TRIO-A_2-1.filtered.vcf.gz -
+bcftools index -t TRIO-A_2-1.filtered.vcf.gz</pre>
+  </details>
+  <p>Chapter 3 sends some of the proband's variants to Ensembl's servers; it explains what is sent before you do it. Run every command from inside <code>~/GM5_family/work</code>. The questions are numbered Q6.1 to Q6.10.</p>
+  <div class="name-field"><label for="studentName"><b>Your name</b> (if you want it on your downloaded answers):</label> <input id="studentName" type="text" data-student-name autocomplete="name"></div>
+</section>
+
+<!-- =====================================================================
+     1 · ONE VARIANT IN THE DATABASES TAB
+     ===================================================================== -->
+<section class="chapter" id="one" data-num="1" data-title="One variant" data-bench="apis" hidden>
+  <h1>What VEP tells you about a variant</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q6.1 to Q6.4</span></div>
+  <p class="lede">VEP takes a variant and reports what it does to every transcript it overlaps, with what is known about variants at the same place. Start with two public variants in genes of our regions, in the Databases tab.</p>
+  <p>For each transcript, VEP gives the <b>consequence</b>, in the terms of the Sequence Ontology (<code>missense_variant</code>, <code>stop_gained</code>, <code>frameshift_variant</code>, <code>splice_donor_variant</code>, <code>synonymous_variant</code>, <code>intron_variant</code> and many more), and groups the consequences by their likely <b>impact</b>:</p>
+  <table class="table">
+    <tr><th>Impact</th><th>Examples</th><th>What it means</th></tr>
+    <tr><td>HIGH</td><td>stop gained, frameshift, splice donor or acceptor, start lost</td><td>likely to disrupt the protein, for example by cutting it short</td></tr>
+    <tr><td>MODERATE</td><td>missense, in-frame insertion or deletion</td><td>may change how the protein works</td></tr>
+    <tr><td>LOW</td><td>synonymous, splice region</td><td>unlikely to change the protein</td></tr>
+    <tr><td>MODIFIER</td><td>intron, UTR, upstream, intergenic</td><td>effect hard to predict; usually none</td></tr>
+  </table>
+  <p>A gene can have many transcripts. <b>MANE Select</b> is one transcript for each protein-coding gene, chosen together by NCBI (RefSeq) and EMBL-EBI (Ensembl) and identical in both, and clinical reports normally describe variants on it. VEP also gives the variant's <b>HGVS</b> names, the standard way of writing a change in a transcript (<code>c.</code>) and a protein (<code>p.</code>).</p>
+
+  <h2 id="o-bmpr2">1.1 A variant in BMPR2</h2>
+  <p>BMPR2 c.2695C&gt;T, p.(Arg899Ter), has been reported in families with pulmonary arterial hypertension. Ask VEP about it: the button opens the Ensembl card of the Databases tab, fills in the variant effect form and runs it.</p>
+  <p><button class="do" type="button" data-api="ensembl:vep:BMPR2:c.2695C&gt;T">Annotate BMPR2:c.2695C&gt;T</button></p>
+  <p>The answer starts with the most severe consequence, a summary line with the GRCh38 position, the known variants at the same place (with their ClinVar significance), their frequencies, and a table of the transcript consequences. You can type another variant into the form: an rs number, an HGVS name, or a chromosome, position, reference and alternative allele such as <code>2 202556360 C T</code>.</p>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>VEP in the Databases tab</div>
+    <ol class="steps">
+      <li data-task="p6-bmpr2" data-auto="api:result service=ensembl form=vep">Annotate BMPR2:c.2695C&gt;T with the button above, and find the row of the transcript marked as canonical in the table. For BMPR2, as for most genes, the canonical transcript is the MANE Select one.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p6-q1" data-label="Q6.1">
+    <div class="q-text">What is the consequence of BMPR2 c.2695C&gt;T, and its impact? Where is it in the genome, and what is its dbSNP rs number?</div>
+    <div class="q-model"><p>It is a <code>stop_gained</code> variant, of HIGH impact: codon 899, CGA for arginine, becomes TGA, a stop codon, so the protein is cut short (p.Arg899Ter, also written p.R899*). It is at chr2:202,556,360 (C&gt;T) in GRCh38, in exon 12 of 13 of the MANE Select transcript ENST00000374580 (NM_001204.7). Its dbSNP number is rs137852741.</p></div>
+  </div>
+  <div class="q" data-q="p6-q2" data-label="Q6.2">
+    <div class="q-text">The known-variant line gives ClinVar's significance for rs137852741. What does it say? Why might it list more than one significance?</div>
+    <div class="q-model"><p>It lists several terms, among them pathogenic. VEP shows ClinVar's significance for the rs number, and an rs number covers every allele at that position, so the terms can belong to different alleles, and different laboratories can also submit different classifications of the same allele. Check ClinVar itself for the exact allele before you rely on it.</p></div>
+  </div>
+
+  <h2 id="o-kdr">1.2 A variant in KDR</h2>
+  <p>KDR, like BMPR2, is on the PanelApp list of genes for pulmonary arterial hypertension. Annotate the missense variant KDR c.1416A&gt;T, p.(Gln472His):</p>
+  <p><button class="do" type="button" data-api="ensembl:vep:rs1870377">Annotate rs1870377 (KDR c.1416A&gt;T)</button></p>
+  <div class="q" data-q="p6-q3" data-label="Q6.3">
+    <div class="q-text">How common is this variant? Look at the frequency table (gnomadg is gnomAD's genomes, gnomade its exomes, and the other rows its populations). Could a variant this common cause a rare disease such as PAH on its own?</div>
+    <div class="q-model"><p>It is common: about one in five copies of this part of chromosome 4 in gnomAD carries it, and more in some populations. Heritable PAH is rare, so a variant carried by a fifth of everyone cannot be its cause on its own, even though it changes the protein of a PAH gene. ClinVar calls it benign. Frequency in the population is one of the strongest pieces of evidence against a variant causing a rare disease.</p></div>
+  </div>
+  <div class="q" data-q="p6-q4" data-label="Q6.4">
+    <div class="q-text">Why can one variant have several consequences in VEP's table, and why do clinical reports use the MANE Select transcript?</div>
+    <div class="q-model"><p>Each row is a different transcript, and a variant can fall in several transcripts of a gene (or in more than one gene), with a different effect on each: missense in one, in an intron or untranslated region of another. Reports use MANE Select so that everyone describes a variant on the same transcript, with the same HGVS name; another transcript is added when it matters clinically.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     2 · THE REST API
+     ===================================================================== -->
+<section class="chapter" id="api" data-num="2" data-title="The REST API" data-bench="terminal" hidden>
+  <h1>Ask Ensembl from the terminal</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q6.5 and Q6.6</span></div>
+  <p class="lede">The Databases tab sends your question to Ensembl's REST service, a web address that answers in JSON. <code>curl</code> sends the same request from the terminal, and <code>jq</code> picks out what you need. That is how you would annotate many variants, or annotate them in a pipeline.</p>
+  <p>Ask for the BMPR2 variant by its HGVS name, save the answer and look at its structure:</p>
+  <pre class="code" data-run="term-run">cd ~/GM5_family/work
+curl -s 'https://rest.ensembl.org/vep/human/hgvs/BMPR2:c.2695C>T?content-type=application/json;mane=1;hgvs=1;af_gnomade=1;af_gnomadg=1' > bmpr2_vep.json
+jq '.[0] | keys' bmpr2_vep.json
+jq '.[0].most_severe_consequence' bmpr2_vep.json</pre>
+  <p>The address has three parts: the server (<code>https://rest.ensembl.org</code>), the endpoint (<code>/vep/human/hgvs/</code> followed by the variant), and options after the <code>?</code>, separated by semicolons:</p>
+  <table class="table">
+    <tr><th>Option</th><th>What it adds</th></tr>
+    <tr><td><code>content-type=application/json</code></td><td>answer in JSON</td></tr>
+    <tr><td><code>mane=1</code></td><td>mark the MANE Select transcript</td></tr>
+    <tr><td><code>hgvs=1</code></td><td>the HGVS names</td></tr>
+    <tr><td><code>af_gnomade=1</code>, <code>af_gnomadg=1</code></td><td>allele frequencies from gnomAD's exomes and genomes</td></tr>
+    <tr><td><code>pick=1</code></td><td>one consequence for each variant, chosen by VEP's rules (MANE Select first), instead of one for every transcript</td></tr>
+    <tr><td><code>AlphaMissense=1</code>, <code>REVEL=1</code>, <code>CADD=1</code>, <code>SpliceAI=1</code></td><td>scores from four predictors of the effect of a variant (VEP plugins)</td></tr>
+  </table>
+  <p>The answer is a list with one entry for each variant asked about. Each entry has a list of transcript consequences and a list of known variants at the same place (<code>colocated_variants</code>). Pick out the MANE Select transcript, and the frequencies of the known variant:</p>
+  <pre class="code" data-run="term-run">jq '.[0].transcript_consequences[] | select(.mane_select) | {gene_symbol, transcript_id, consequence_terms, impact, hgvsc, hgvsp}' bmpr2_vep.json
+jq '.[0].colocated_variants[] | select(.id == "rs137852741") | {clin_sig, frequencies}' bmpr2_vep.json</pre>
+  <p class="hint">In jq, <code>.[0]</code> is the first entry of a list, <code>[]</code> goes through every entry, <code>|</code> passes the result to the next step, <code>select(…)</code> keeps the entries for which the condition is true, and <code>{a, b}</code> makes a new object with only those fields.</p>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>curl and jq</div>
+    <ol class="steps">
+      <li data-task="p6-curl" data-auto="term:command line~curl line~bmpr2_vep.json code=0">Save VEP's answer for the BMPR2 variant in <code>bmpr2_vep.json</code>.</li>
+      <li data-task="p6-jq1" data-auto="term:command line~select(.mane_select) code=0">Pick out the MANE Select transcript with jq.</li>
+      <li data-task="p6-jq2" data-auto="term:command line~colocated_variants code=0">Pick out the known variant's ClinVar significance and frequencies.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p6-q5" data-label="Q6.5">
+    <div class="q-text">What is the HGVS protein name of the variant on the MANE Select transcript? Its frequency in gnomAD's exomes is a very small number written like <code>6.841E-7</code>: about how many copies of the allele is that in a million?</div>
+    <div class="q-model"><p><code>ENSP00000363708.4:p.Arg899Ter</code>. 6.841E-7 means 6.841 × 10<sup>−7</sup>, about 0.7 in a million: gnomAD's exomes hold about 1.5 million copies of this part of chromosome 2, so the allele was seen about once. That fits a variant that can cause a rare disease.</p></div>
+  </div>
+  <div class="q" data-q="p6-q6" data-label="Q6.6">
+    <div class="q-text">Run the first request again with <code>;pick=1</code> added to the options, and count the transcript consequences with <code>jq '.[0].transcript_consequences | length'</code>. What does <code>pick=1</code> do? When might it hide something you need?</div>
+    <div class="q-model"><p>Without <code>pick=1</code>, VEP gives a consequence for every transcript the variant overlaps; with it, one, chosen by VEP's rules (MANE Select first, then the canonical transcript, then other properties of the transcripts and the severity of the consequence). That makes a short table, but it hides a more severe effect on another transcript, or on another gene, which can matter when that transcript is the one expressed in the tissue of the disease.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     3 · THE PROBAND'S VARIANTS
+     ===================================================================== -->
+<section class="chapter" id="proband" data-num="3" data-title="The proband" data-bench="terminal" hidden>
+  <h1>Annotate the proband's coding variants</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q6.7 and Q6.8</span></div>
+  <p class="lede">The proband has a great many variants in the six regions, nearly all in introns and between genes. Annotate those that are in or next to a coding exon: they are the most likely to matter, and few enough to send in one request.</p>
+  <div class="callout warn">
+    <div class="co-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>What you send to Ensembl</div>
+    <p>The commands of this chapter send the positions and alleles of the proband's coding variants to Ensembl's public REST service, a server outside your organisation, at EMBL-EBI. Nothing else from your files is sent, and no name goes with them. Even so, a list of a person's rare variants is genetic information about them, and can be enough to identify them.</p>
+    <p>With real patients, send variants to a public service only if your organisation allows it. Clinical laboratories usually run VEP on their own computers, with Ensembl's data downloaded, so that nothing leaves the building. If you would rather not send the course family's variants, read this chapter and the next without running the <code>curl</code> command, and annotate the public example variants of chapter 1 instead.</p>
+  </div>
+  <p>First make a BED file of the coding exons with 10 bases added at each end, so that variants at the splice sites just outside the exons are included, and keep the proband's passing variants in it:</p>
+  <pre class="code" data-run="term-run">awk -v OFS='\t' '{print $1, $2 - 10, $3 + 10, $4}' ../resources/GM5_coding_exons.bed > coding_exons_10bp.bed
+bcftools view -f PASS -T coding_exons_10bp.bed TRIO-A_2-1.filtered.vcf.gz -Oz -o TRIO-A_2-1.coding.vcf.gz
+bcftools view -H TRIO-A_2-1.coding.vcf.gz | wc -l</pre>
+  <p class="hint"><code>-T</code> reads the whole VCF file and keeps the records in the BED file's regions. <code>-R</code> would jump to each region with the index, which is faster for a few regions in a big file, but can print a variant twice when two regions overlap.</p>
+  <p>VEP's REST service takes up to 200 variants in one request (a POST request, which carries the variants in its body). Each variant is written as the first columns of a VCF line, separated by spaces, with dots for the columns VEP does not need. <code>bcftools query</code> writes them, and jq turns the lines into the JSON that the service expects:</p>
+  <pre class="code" data-run="term-run">bcftools query -f '%CHROM %POS %ID %REF %ALT . . .\n' TRIO-A_2-1.coding.vcf.gz > vep_input.txt
+head -3 vep_input.txt
+jq -R -s '{variants: split("\n") | map(select(length > 0))}' vep_input.txt > vep_request.json
+head -c 300 vep_request.json</pre>
+  <p class="hint"><code>jq -R -s</code> reads the file as one piece of text rather than as JSON; <code>split("\n")</code> cuts it into lines, and <code>map(select(length &gt; 0))</code> drops the empty one after the last line break.</p>
+  <p>Now send the request. <code>-X POST</code> makes it a POST request, the two <code>-H</code> options say that it sends and wants JSON, and <code>--data-binary @vep_request.json</code> sends the file:</p>
+  <pre class="code" data-run="term-run">curl -s -X POST -H 'Content-Type: application/json' -H 'Accept: application/json' --data-binary @vep_request.json 'https://rest.ensembl.org/vep/homo_sapiens/region?mane=1;hgvs=1;af_gnomade=1;af_gnomadg=1;pick=1;AlphaMissense=1;REVEL=1;CADD=1' > vep_results.json
+jq length vep_results.json</pre>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Annotate the coding variants</div>
+    <ol class="steps">
+      <li data-task="p6-coding" data-auto="term:command line~TRIO-A_2-1.coding.vcf.gz line~-T code=0">Keep the proband's passing variants in and next to the coding exons.</li>
+      <li data-task="p6-request" data-check="file:~/GM5_family/work/vep_request.json">Write the request, <code>vep_request.json</code>.</li>
+      <li data-task="p6-post" data-auto="term:command line~vep_results.json line~curl code=0">Send it, and save VEP's answer in <code>vep_results.json</code>. It takes a few seconds.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p6-q7" data-label="Q6.7">
+    <div class="q-text">How many of the proband's passing variants are in or next to a coding exon, and how many entries are there in VEP's answer? Should the two numbers be the same?</div>
+    <div class="q-model"><p>The first is the count from <code>wc -l</code>, the second from <code>jq length</code>. They should be equal: VEP answers once for each variant it was sent. If <code>jq length</code> gives a small number such as 1, look at the file with <code>head -c 500 vep_results.json</code>: it may hold an error message from the server instead (for example if the request was too big, or the service was busy), and you can send the request again.</p></div>
+  </div>
+  <p>Count the most severe consequences:</p>
+  <pre class="code" data-run="term">jq -r '.[].most_severe_consequence' vep_results.json | sort | uniq -c | sort -k1,1nr</pre>
+  <div class="q" data-q="p6-q8" data-label="Q6.8">
+    <div class="q-text">Which consequences are there among the proband's coding variants, and how many of each? In most people, synonymous and missense variants far outnumber the variants that cut a protein short. Why?</div>
+    <div class="q-model"><p>The <code>uniq -c</code> list gives them. Synonymous variants usually do no harm, so natural selection does not remove them, and they build up in the population; many missense variants are tolerated too. Most variants that cut a protein short are harmful, so selection keeps them rare, and each person carries only a few.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     4 · PRIORITISE
+     ===================================================================== -->
+<section class="chapter" id="prioritise" data-num="4" data-title="Prioritise" data-bench="terminal" hidden>
+  <h1>Pick out the variants worth a closer look</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q6.9 and Q6.10</span></div>
+  <p class="lede">A variant that could cause a rare, serious disease such as PAH is usually rare in the population and changes a protein, in a gene known to be involved in the disease. Make a table of the annotations, then filter it with the commands you already know.</p>
+  <p>This jq command writes one line for each variant: its position, its alleles, the gene, the most severe consequence, its impact, the HGVS protein change, the highest frequency of its alternative allele in gnomAD's exomes, and ClinVar's significance (a dash where there is none). The first command writes the column names:</p>
+  <pre class="code" data-run="term-run">printf 'position\talleles\tgene\tconsequence\timpact\tprotein\tgnomad_exomes\tclinvar\n' > vep_table.tsv
+jq -r '.[] | (.transcript_consequences[0] // {}) as $t | (.allele_string | split("/") | .[1]) as $a | [.seq_region_name + ":" + (.start | tostring), .allele_string, ($t.gene_symbol // "-"), .most_severe_consequence, ($t.impact // "-"), ($t.hgvsp // "-"), ([.colocated_variants[]? | .frequencies[$a]?.gnomade // empty] | max // "-"), ([.colocated_variants[]? | .clin_sig // empty | .[]] | unique | join(",") | if . == "" then "-" else . end)] | @tsv' vep_results.json >> vep_table.tsv
+open vep_table.tsv</pre>
+  <p class="hint"><code>as $t</code> keeps a value under a name for the rest of the expression, <code>//</code> gives a value to use when the one before it is missing, and <code>@tsv</code> joins a list with tabs. <code>open</code> shows the table in the Files tab, where you can sort it by a column.</p>
+  <p>Keep the variants of HIGH or MODERATE impact, then those that are rare (seen in fewer than 1 in 1,000 copies in gnomAD, or not seen at all), then those in the 13 green genes of the PanelApp panel for pulmonary arterial hypertension:</p>
+  <pre class="code" data-run="term-run">awk -F '\t' 'NR == 1 || $5 == "HIGH" || $5 == "MODERATE"' vep_table.tsv > vep_protein.tsv
+awk -F '\t' 'NR == 1 || $7 == "-" || $7 &lt; 0.001' vep_protein.tsv > vep_rare.tsv
+cat vep_protein.tsv
+cat vep_rare.tsv
+cat ../resources/PAH_PanelApp_green_genes.txt
+grep -w -F -f ../resources/PAH_PanelApp_green_genes.txt vep_rare.tsv</pre>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>From annotations to candidates</div>
+    <ol class="steps">
+      <li data-task="p6-table" data-check="file:~/GM5_family/work/vep_table.tsv">Make the table <code>vep_table.tsv</code> and look at it in the Files tab.</li>
+      <li data-task="p6-protein" data-auto="term:command line~vep_protein.tsv code=0">Keep the variants of HIGH or MODERATE impact.</li>
+      <li data-task="p6-rare" data-auto="term:command line~vep_rare.tsv code=0">Keep the rare ones.</li>
+      <li data-task="p6-panel" data-auto="term:command line~PAH_PanelApp_green_genes.txt line~vep_rare.tsv code=0">Keep those in the green PAH genes.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p6-q9" data-label="Q6.9">
+    <div class="q-text">How many of the proband's coding variants change a protein, how many of those are rare, and how many of the rare ones are in a green PAH gene? Write down each candidate: gene, consequence, protein change and frequency.</div>
+    <div class="q-model"><p>Count the lines of each file, less one for the column names. The candidates are the lines that the last command prints. A rare, protein-changing variant in a gene on the panel is a candidate, not a diagnosis: the next questions are whether it was inherited or arose new in the proband, which Practical 7 answers with the parents' data, and what is known about such variants in that gene.</p></div>
+  </div>
+  <p>For missense variants, predictors estimate how damaging the change is to the protein. Print their scores:</p>
+  <pre class="code" data-run="term">jq -r '.[] | .transcript_consequences[0] // {} | select(.consequence_terms[]? == "missense_variant") | [.gene_symbol, .hgvsp, (.sift_prediction // "-"), (.alphamissense.am_class // "-"), (.revel // "-"), (.cadd_phred // "-")] | @tsv' vep_results.json</pre>
+  <div class="q" data-q="p6-q10" data-label="Q6.10">
+    <div class="q-text">What do SIFT, AlphaMissense, REVEL and CADD say about the proband's missense variants? How much weight would you give to these predictions?</div>
+    <div class="q-model"><p>SIFT predicts <i>tolerated</i> or <i>deleterious</i> from how conserved the amino acid is; AlphaMissense classes a change as likely benign, ambiguous or likely pathogenic; REVEL gives a score from 0 to 1 (higher is more likely damaging); CADD's score is on the Phred scale (20 means among the 1% most damaging of all possible changes). They are useful supporting evidence, and the ACMG/AMP guidelines let them count only as such: predictors often disagree, and none can establish on its own that a variant causes a disease.</p></div>
+  </div>
+  <h2 id="summary">Summary</h2>
+  <p>You have annotated single variants in the Databases tab and many at once through Ensembl's REST API, read the answers with jq, and narrowed the proband's coding variants down to the rare ones that change a protein in a PAH gene. In <a href="practical-7.html">Practical 7</a> the parents' reads arrive, and you find out which of the proband's variants each parent carries.</p>
+</section>
+
+<!-- =====================================================================
+     5 · GOING FURTHER
+     ===================================================================== -->
+<section class="chapter" id="further" data-num="5" data-title="Going further" data-bench="terminal" hidden>
+  <h1>Going further</h1>
+  <div class="meta-row"><span class="pill ext">Extension</span><span class="pill time">About 20 minutes</span></div>
+  <div class="optional">
+    <h2 id="g-csq">Part 1: annotation without the internet</h2>
+    <p><code>bcftools csq</code> predicts consequences on your own computer, from the reference and a file of gene models; nothing is sent anywhere. Practical 7 uses it for the trio. Try it on the proband's coding variants and compare its consequences with VEP's:</p>
+    <pre class="code" data-run="term-run">bcftools csq -f ../reference/GRCh38_GM5.fa.gz -g ../resources/GM5_MANE_genes.gff3.gz -p a TRIO-A_2-1.coding.vcf.gz -Ou | bcftools query -f '%CHROM:%POS\t%REF\t%ALT\t%BCSQ\n' | cut -c1-150</pre>
+    <p>What does csq report that VEP does too, and what does VEP give that csq cannot?</p>
+
+    <h2 id="g-splice">Part 2: splicing</h2>
+    <p>Variants near the ends of exons can change how a gene is spliced. List the proband's variants that VEP calls <code>splice_region_variant</code> or splice donor or acceptor variants, then ask VEP for their SpliceAI scores (the <code>SpliceAI=1</code> option) with the region endpoint for one variant at a time, for example <code>curl -s 'https://rest.ensembl.org/vep/human/region/2:202556360-202556360:1/T?content-type=application/json;SpliceAI=1' | jq '.[0].transcript_consequences[0].spliceai'</code> for the BMPR2 variant. The four <code>DS_</code> scores, from 0 to 1, are the probabilities that the variant creates or destroys a splice acceptor (AG, AL) or donor (DG, DL) site.</p>
+
+    <h2 id="g-python">Part 3: the same in Python</h2>
+    <p>In the Databases tab, the button <b>Send to notebook</b> under an answer writes Python code that makes the same request into the Notebook tab of this page. In the notebook, you can also read your results file with Python:</p>
+    <pre class="code" data-run="py">import json
+with open("vep_results.json") as fh:
+    results = json.load(fh)
+for v in results:
+    t = v["transcript_consequences"][0]
+    print(v["input"], v["most_severe_consequence"], t.get("gene_symbol"), t.get("hgvsp", ""))</pre>
+    <p>Python is loaded from the internet the first time, which takes a little while.</p>
+
+    <h2 id="g-local">Part 4: VEP for real patients</h2>
+    <p>Read how to install VEP on your own computer with an offline cache, so that no variant leaves the computer: <a href="https://www.ensembl.org/info/docs/tools/vep/script/vep_cache.html" target="_blank" rel="noopener">VEP's cache documentation</a>. The web interface at <a href="https://www.ensembl.org/Tools/VEP" target="_blank" rel="noopener">ensembl.org/Tools/VEP</a> takes a whole VCF file, but it sends the file to Ensembl, as the REST API does.</p>
+    <div class="activity">
+      <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Optional</div>
+      <ol class="steps">
+        <li data-task="p6-g1" data-auto="term:command line~bcftools csq line~coding.vcf.gz code=0">Annotate the coding variants with <code>bcftools csq</code>.</li>
+        <li data-task="p6-g2" data-auto="term:command line~SpliceAI code=0">Ask VEP for a SpliceAI score.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     ★ · COMMANDS
+     ===================================================================== -->
+<section class="chapter" id="commands" data-num="★" data-title="Commands" data-bench="terminal" hidden>
+  <h1>The commands of this practical</h1>
+  <p class="lede">The main commands above, in one place.</p>
+  <table class="table">
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>curl -s 'https://rest.ensembl.org/vep/human/hgvs/GENE:c.…?content-type=application/json' &gt; out.json</code></td><td>Annotate one variant by its HGVS name</td></tr>
+    <tr><td><code>…/vep/human/id/rs…</code>, <code>…/vep/human/region/2:202556360-202556360:1/T</code></td><td>The same by rs number, or by position and allele</td></tr>
+    <tr><td><code>curl -s -X POST -H … --data-binary @request.json '…/vep/homo_sapiens/region?…'</code></td><td>Annotate up to 200 variants at once</td></tr>
+    <tr><td><code>jq '.[0] | keys' out.json</code></td><td>The fields of the first entry of a JSON list</td></tr>
+    <tr><td><code>jq '.[] | select(…) | {a, b}'</code></td><td>Keep the entries that match, with chosen fields</td></tr>
+    <tr><td><code>jq -R -s '…' lines.txt</code></td><td>Turn lines of text into JSON</td></tr>
+    <tr><td><code>jq -r '[…] | @tsv'</code></td><td>Write chosen fields as a table</td></tr>
+    <tr><td><code>bcftools view -f PASS -T REGIONS.bed in.vcf.gz</code></td><td>Keep the passing variants in some regions</td></tr>
+    <tr><td><code>awk -F '\t' '$5 == "HIGH"' table.tsv</code></td><td>Keep the rows of a table with a value in a column</td></tr>
+  </table>
+</section>
+
+    </aside>
+
+    <div class="splitter" role="separator" aria-orientation="vertical" title="Drag to change the width; double-click to reset it"></div>
+
+    <section class="bench" aria-label="Workbench">
+      <div class="wb-tabs" role="tablist">
+        <button class="wb-tab rail-btn" type="button" id="helpRail" title="Show the instructions (Ctrl+\)" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 10l2 2-2 2"/></svg><span>Instructions</span></button>
+        <button class="wb-tab on" type="button" role="tab" data-wb="terminal" title="Terminal"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg><span class="lbl">Terminal</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="apis" title="Databases"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="lbl">Databases</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="editor" title="Files"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H7l-4 9z"/><path d="M3 19l3.5-8H22l-3.5 8z"/></svg><span class="lbl">Files</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="notebook" title="Notebook"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4"/></svg><span class="lbl">Notebook</span><span class="dot"></span></button>
+      </div>
+      <div class="wb-body">
+        <div class="wb-pane" data-wb="terminal"><div id="termRoot"></div></div>
+        <div class="wb-pane" data-wb="apis" hidden><div id="apiRoot"></div></div>
+        <div class="wb-pane" data-wb="editor" hidden><div id="edRoot"></div></div>
+        <div class="wb-pane" data-wb="notebook" hidden><div id="nbRoot"></div></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<noscript><p style="padding:20px">This page needs JavaScript.</p></noscript>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/vfs.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/shell-lang.js"></script>
+<script src="assets/js/tools-wasm.js"></script>
+<script src="assets/js/shell-extra.js"></script>
+<script src="assets/js/shell-wb.js"></script>
+<script src="assets/js/terminal.js"></script>
+<script src="assets/js/gm5-term.js"></script>
+<script src="assets/js/gm5-lift.js"></script>
+<script src="assets/js/md5.js"></script>
+<script src="assets/vendor/codemirror/codemirror.js"></script>
+<script src="assets/vendor/codemirror/python.js"></script>
+<script src="assets/vendor/codemirror/r.js"></script>
+<script src="assets/vendor/codemirror/yaml.js"></script>
+<script src="assets/vendor/codemirror/shell.js"></script>
+<script src="assets/vendor/codemirror/markdown.js"></script>
+<script src="assets/vendor/codemirror/javascript.js"></script>
+<script src="assets/vendor/codemirror/matchbrackets.js"></script>
+<script src="assets/vendor/codemirror/closebrackets.js"></script>
+<script src="assets/vendor/codemirror/comment.js"></script>
+<script src="assets/vendor/dompurify/purify.min.js"></script>
+<script src="assets/vendor/marked/marked.min.js"></script>
+<script src="assets/js/project.js"></script>
+<script src="assets/js/kernels.js"></script>
+<script src="assets/js/notebook.js"></script>
+<script src="assets/js/pysync.js"></script>
+<script src="assets/js/pdfview.js"></script>
+<script src="assets/js/editor.js"></script>
+<script src="assets/js/uniprot.js"></script>
+<script src="assets/js/pdb.js"></script>
+<script src="assets/js/apis.js"></script>
+<script src="assets/js/igv-panel.js"></script>
+<script src="assets/js/gm5-data.js"></script>
+<script src="assets/js/practical.js"></script>
+<script src="assets/js/page-gm5.js"></script>
+<script src="assets/js/app-gm5.js"></script>
+</body>
+</html>

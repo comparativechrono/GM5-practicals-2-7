@@ -1,0 +1,108 @@
+# GM5 Bioinformatics - Practical 7, Part A (the version for the course web site)
+# From raw reads to a gVCF for each parent of the TRIO-A family.
+# These are the same steps you ran by hand for the proband in Practicals 2 to 5.
+#
+#   snakemake -n                                # dry run: list the jobs
+#   snakemake --dag | dot -Tpng > dag.png       # draw the workflow
+#   snakemake --cores 1                         # run it
+
+configfile: "config.yaml"
+
+SAMPLES = config["samples"]      # sample name -> read group ID (flowcell.lane)
+REF = config["reference"]
+REGIONS = config["regions"]
+
+
+rule all:
+    input:
+        expand("gvcf/{sample}.g.vcf.gz", sample=SAMPLES),
+        "qc/summary.tsv"
+
+
+rule trim:
+    input:
+        r1=config["reads_dir"] + "/{sample}_R1.fastq.gz",
+        r2=config["reads_dir"] + "/{sample}_R2.fastq.gz"
+    output:
+        r1="trimmed/{sample}_R1.trim.paired.fastq.gz",
+        r2="trimmed/{sample}_R2.trim.paired.fastq.gz",
+        html="qc/{sample}.fastp.html",
+        json="qc/{sample}.fastp.json"
+    params:
+        adapters=config["adapters"]
+    log:
+        "logs/{sample}.fastp.log"
+    shell:
+        "fastp -i {input.r1} -I {input.r2} -o {output.r1} -O {output.r2} "
+        "--adapter_fasta {params.adapters} -G -Q "
+        "--cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 "
+        "--cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 "
+        "--cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 "
+        "--length_required 36 -h {output.html} -j {output.json} 2> {log}"
+
+
+rule align:
+    input:
+        r1="trimmed/{sample}_R1.trim.paired.fastq.gz",
+        r2="trimmed/{sample}_R2.trim.paired.fastq.gz"
+    output:
+        bam="bam/{sample}.sorted.bam",
+        bai="bam/{sample}.sorted.bam.bai"
+    params:
+        ref=REF,
+        rg=lambda wildcards: "@RG\\tID:{id}\\tSM:{sm}\\tLB:{sm}_lib1\\tPL:ILLUMINA\\tPU:{id}".format(
+            id=SAMPLES[wildcards.sample], sm=wildcards.sample)
+    log:
+        "logs/{sample}.bwa.log"
+    shell:
+        "bwa mem -R '{params.rg}' {params.ref} {input.r1} {input.r2} 2> {log} "
+        "| samtools sort -o {output.bam} - && samtools index {output.bam}"
+
+
+rule mark_duplicates:
+    input:
+        "bam/{sample}.sorted.bam"
+    output:
+        bam="bam/{sample}.dedup.bam",
+        bai="bam/{sample}.dedup.bam.bai",
+        metrics="qc/{sample}.markdup.txt"
+    log:
+        "logs/{sample}.markdup.log"
+    shell:
+        "samtools collate -O {input} | samtools fixmate -m - - | samtools sort - "
+        "| samtools markdup -s -f {output.metrics} - {output.bam} 2> {log} "
+        "&& samtools index {output.bam}"
+
+
+rule gvcf:
+    input:
+        bam="bam/{sample}.dedup.bam",
+        bai="bam/{sample}.dedup.bam.bai"
+    output:
+        gvcf="gvcf/{sample}.g.vcf.gz",
+        tbi="gvcf/{sample}.g.vcf.gz.tbi"
+    params:
+        ref=REF, regions=REGIONS
+    log:
+        "logs/{sample}.mpileup.log"
+    shell:
+        "bcftools mpileup -g 10 -a AD,DP -f {params.ref} -R {params.regions} {input.bam} "
+        "-Oz -o {output.gvcf} 2> {log} && bcftools index -t {output.gvcf}"
+
+
+rule summary:
+    input:
+        fastp=expand("qc/{sample}.fastp.json", sample=SAMPLES),
+        dups=expand("qc/{sample}.markdup.txt", sample=SAMPLES)
+    output:
+        "qc/summary.tsv"
+    params:
+        samples=" ".join(SAMPLES)
+    shell:
+        "printf 'sample\\tpairs_before_trimming\\tpairs_after_trimming\\tduplicate_fraction\\n' > {output} && "
+        "for s in {params.samples}; do "
+        "printf '%s\\t%s\\t%s\\t%s\\n' $s "
+        "$(jq '.summary.before_filtering.total_reads / 2' qc/$s.fastp.json) "
+        "$(jq '.summary.after_filtering.total_reads / 2' qc/$s.fastp.json) "
+        "$(awk -F': ' '/^EXAMINED/ {{e = $2}} /^DUPLICATE TOTAL/ {{d = $2}} END {{printf \"%.3f\", d / e}}' qc/$s.markdup.txt) "
+        ">> {output}; done"

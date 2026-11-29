@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GM5 Practical 4: BAM refinement, coverage and IGV</title>
+<meta name="description" content="GM5 Bioinformatics: the practicals from the proband's reads to the trio analysis, in a terminal that runs in your browser, for revision after the course.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect x='4' y='4' width='120' height='120' rx='26' fill='%2320384E'/%3E%3Crect x='21' y='23' width='27' height='27' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Ccircle cx='93' cy='36.5' r='13.5' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Cpath d='M48 36.5H79.5M64 36.5V75' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Crect x='49' y='75' width='30' height='30' fill='%2362D5BD'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/vendor/codemirror/codemirror.css">
+<link rel="stylesheet" href="assets/css/app.css">
+<link rel="stylesheet" href="assets/css/genomics.css">
+<link rel="stylesheet" href="assets/css/nb-ai.css">
+<link rel="stylesheet" href="assets/css/pipe.css">
+<link rel="stylesheet" href="assets/css/wb.css">
+<link rel="stylesheet" href="assets/css/gm5.css">
+</head>
+<body class="gm5 gm5-27" data-page="p4" data-title="Practical 4: BAM refinement, coverage and IGV" data-answers="show" data-nb-lang="r">
+<div class="app">
+
+  <header class="topbar">
+    <button class="tbtn top-toggle" id="helpToggle" type="button" title="Show or hide the instructions (Ctrl+\)" aria-controls="helpPane" aria-expanded="true"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+    <a class="brand" href="index.html" title="GM5 Practicals 2 to 7: start here">
+      <svg class="brand-mark" viewBox="0 0 128 128" aria-hidden="true"><rect x="4" y="4" width="120" height="120" rx="26" fill="#20384E"/><rect x="21" y="23" width="27" height="27" fill="none" stroke="#F5FAFC" stroke-width="7"/><circle cx="93" cy="36.5" r="13.5" fill="none" stroke="#F5FAFC" stroke-width="7"/><path d="M48 36.5H79.5M64 36.5V75" fill="none" stroke="#F5FAFC" stroke-width="7"/><rect x="49" y="75" width="30" height="30" fill="#62D5BD"/></svg>
+      <div>
+        <div class="brand-title">GM5 Practicals 2 to 7</div>
+        <div class="brand-sub">Practical 4: BAM refinement, coverage and IGV</div>
+      </div>
+    </a>
+    <nav class="page-nav" aria-label="The practicals"><a class="pn-link" href="index.html" title="Start here: adding the reads, and how this site differs from the course VM" aria-label="Start here: adding the reads, and how this site differs from the course VM">Start</a><span class="pn-lead">Practical</span><a class="pn-link" href="practical-2.html" title="Practical 2: quality control of the proband's reads" aria-label="Practical 2: quality control of the proband's reads">2</a><a class="pn-link" href="practical-3.html" title="Practical 3: alignment to the reference genome" aria-label="Practical 3: alignment to the reference genome">3</a><a class="pn-link on" href="practical-4.html" title="Practical 4: BAM refinement, coverage and IGV" aria-current="page" aria-label="Practical 4: BAM refinement, coverage and IGV">4</a><a class="pn-link" href="practical-5.html" title="Practical 5: variant calling and filtering" aria-label="Practical 5: variant calling and filtering">5</a><a class="pn-link" href="practical-6.html" title="Practical 6: annotating variants with Ensembl VEP" aria-label="Practical 6: annotating variants with Ensembl VEP">6</a><a class="pn-link" href="practical-7.html" title="Practical 7: pipelines and trio analysis" aria-label="Practical 7: pipelines and trio analysis">7</a></nav>
+    <div class="spacer"></div>
+    <div class="progress-wrap" title="Steps and questions done on this page (saved in this browser)"><span class="progress-label">0% done</span><div class="progress"><i></i></div></div>
+    <span class="store-status" id="storeStatus" title="Your files are kept in this browser, on this computer"></span>
+    <button class="btn" id="answersBtn" type="button" title="Download or copy your answers"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg><span>My answers</span></button>
+    <button class="btn" id="userBtn" type="button" title="Your name in the terminal"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="user-name">user</span></button>
+    <button class="btn" id="projectBtn" type="button" title="Download all your files, add files, or start afresh"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H7l-4 9z"/><path d="M3 19l3.5-8H22l-3.5 8z"/></svg><span>My files</span></button>
+    <button class="btn" id="fullBtn" type="button" title="Full screen"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Full screen</span></button>
+  </header>
+
+  <div class="main">
+    <aside class="tut help-pane" id="helpPane" aria-label="Instructions">
+      <nav class="ch-nav" aria-label="Chapters"><button class="icon-btn help-collapse" id="helpCollapse" type="button" title="Hide the instructions, so that the workbench fills the window (Ctrl+\)"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg></button></nav>
+<!-- =====================================================================
+     0 · INTRODUCTION
+     ===================================================================== -->
+<section class="chapter" id="intro" data-num="0" data-title="Introduction" data-bench="terminal">
+  <h1>BAM refinement, coverage and the genome browser</h1>
+  <div class="meta-row"><span class="pill time">About an hour</span><span class="pill">On the course: Tuesday 14:30</span></div>
+  <p class="lede">You turn the alignment of Practical 3 into an analysis-ready BAM file, check whether the proband's genes are covered well enough to call variants, and look at the reads in a genome browser.</p>
+  <p>On the course VM, Picard's MarkDuplicates marked the duplicates, GATK recalibrated the base qualities and IGV showed the reads. This site marks duplicates with <code>samtools markdup</code>, explains base quality recalibration without running it (GATK is not on this site), and shows the reads with igv.js, the web version of IGV, in the Genome browser tab. mosdepth measures the coverage, as on the VM.</p>
+
+  <h2 id="learn">What you will learn</h2>
+  <ol>
+    <li>Mark PCR and optical duplicates, and interpret the duplication statistics</li>
+    <li>Explain why base quality recalibration needs known variant sites</li>
+    <li>Measure coverage over regions and coding exons, and decide whether it is good enough</li>
+    <li>Load a BAM file into the genome browser, go to a gene and recognise unusual patterns in the reads</li>
+  </ol>
+
+  <h2 id="before">Before you start</h2>
+  <p>This practical starts from the BWA-MEM alignments of <a href="practical-3.html">Practical 3</a>.</p>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12l5 5L20 7"/></svg>Ready to start</div>
+    <ol class="steps">
+      <li data-task="p4-in1" data-check="file:~/GM5_family/work/TRIO-A_2-1.bwa.bam"><code>TRIO-A_2-1.bwa.bam</code> is in <code>~/GM5_family/work</code>.</li>
+      <li data-task="p4-in2" data-check="file:~/GM5_family/work/TRIO-A_2-1.bwa.bam.bai">Its index, <code>TRIO-A_2-1.bwa.bam.bai</code>, is there too.</li>
+    </ol>
+  </div>
+  <details class="catchup">
+    <summary>If you have not done Practicals 2 and 3</summary>
+    <p>These commands make <code>TRIO-A_2-1.bwa.bam</code> from the proband's reads: trimming in one step, then BWA-MEM with the read group, straight into <code>samtools sort</code>. They take about two minutes. The proband's reads must be in <code>~/GM5_family/data/proband</code>: if they are not, add them on the <a href="index.html#reads">start page</a>.</p>
+    <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work
+cd ~/GM5_family/work
+fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
+RGID=$(zcat TRIO-A_2-1_R1.trim.paired.fastq.gz | head -1 | cut -d: -f1,2 | tr -d @ | tr : .)
+bwa mem -t 2 -R "@RG\tID:$RGID\tSM:TRIO-A_2-1\tLB:TRIO-A_2-1_lib1\tPL:ILLUMINA\tPU:$RGID" ../reference/GRCh38_GM5.fa.gz TRIO-A_2-1_R1.trim.paired.fastq.gz TRIO-A_2-1_R2.trim.paired.fastq.gz | samtools sort -o TRIO-A_2-1.bwa.bam -
+samtools index TRIO-A_2-1.bwa.bam</pre>
+  </details>
+  <p>Run every command from inside <code>~/GM5_family/work</code>. The questions are numbered Q4.1 to Q4.10.</p>
+  <div class="name-field"><label for="studentName"><b>Your name</b> (if you want it on your downloaded answers):</label> <input id="studentName" type="text" data-student-name autocomplete="name"></div>
+</section>
+
+<!-- =====================================================================
+     1 · DUPLICATES
+     ===================================================================== -->
+<section class="chapter" id="dups" data-num="1" data-title="Duplicates" data-bench="terminal" hidden>
+  <h1>Mark duplicates</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q4.1 and Q4.2</span></div>
+  <p class="lede">Duplicates are reads that come from the same original DNA fragment: PCR copies made while the library was prepared, or optical duplicates, where the sequencer read one cluster twice. They are not independent evidence, so counting them would exaggerate the support for a variant and copy any PCR error.</p>
+  <p><code>samtools markdup</code> finds read pairs that start and end at the same positions and <b>flags</b> all but the best of them; it does not delete them. It needs to know where each read's mate aligned, which <code>samtools fixmate</code> adds, and <code>fixmate</code> needs the two reads of each pair next to each other. So there are four steps:</p>
+  <pre class="code" data-run="term-run">cd ~/GM5_family/work
+samtools collate -o TRIO-A_2-1.namecollate.bam TRIO-A_2-1.bwa.bam
+samtools fixmate -m TRIO-A_2-1.namecollate.bam TRIO-A_2-1.fixmate.bam
+samtools sort -o TRIO-A_2-1.positionsort.bam TRIO-A_2-1.fixmate.bam
+samtools markdup -s -f TRIO-A_2-1.markdup_stats.txt TRIO-A_2-1.positionsort.bam TRIO-A_2-1.dedup.bam
+samtools index TRIO-A_2-1.dedup.bam</pre>
+  <table class="table">
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>samtools collate</code></td><td>puts the two reads of each pair next to each other</td></tr>
+    <tr><td><code>samtools fixmate -m</code></td><td>adds to each read where its mate aligned and the mate's score (the <code>MC</code> and <code>ms</code> tags), which markdup needs</td></tr>
+    <tr><td><code>samtools sort</code></td><td>sorts the reads by position again</td></tr>
+    <tr><td><code>samtools markdup -s -f FILE</code></td><td>flags the duplicates, and writes its statistics (<code>-s</code>) to a file (<code>-f</code>)</td></tr>
+  </table>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Four steps to a marked BAM file</div>
+    <ol class="steps">
+      <li data-task="p4-collate" data-auto="term:command line~samtools collate code=0">Group the pairs with <code>samtools collate</code>.</li>
+      <li data-task="p4-fixmate" data-auto="term:command line~samtools fixmate code=0">Add the mate information with <code>samtools fixmate -m</code>.</li>
+      <li data-task="p4-sort" data-auto="term:command line~samtools sort line~positionsort code=0">Sort by position.</li>
+      <li data-task="p4-markdup" data-auto="term:command line~samtools markdup code=0">Mark the duplicates into <code>TRIO-A_2-1.dedup.bam</code>.</li>
+      <li data-task="p4-index" data-check="file:~/GM5_family/work/TRIO-A_2-1.dedup.bam.bai">Index <code>TRIO-A_2-1.dedup.bam</code>.</li>
+    </ol>
+  </div>
+  <p>Look at the statistics that markdup wrote:</p>
+  <pre class="code" data-run="term">cat TRIO-A_2-1.markdup_stats.txt</pre>
+  <div class="q" data-q="p4-q1" data-label="Q4.1">
+    <div class="q-text">How many reads did markdup examine, and how many did it mark as duplicates? What percentage is that? How does it compare with fastp's estimate in Practical 2 (Q2.9)?</div>
+    <div class="q-model"><p><i>EXAMINED</i> is the number of reads it looked at, and <i>DUPLICATE TOTAL</i> the number it marked (<i>DUPLICATE PAIR</i> counts the reads of duplicate pairs, two for each pair). Divide the second by the first for the percentage. markdup uses where both reads of each pair align, so it is the better measure; fastp only compared sequences, in a sample of the reads.</p></div>
+  </div>
+  <p>Compare <code>samtools flagstat</code> before and after:</p>
+  <pre class="code" data-run="term-run">samtools flagstat TRIO-A_2-1.bwa.bam
+samtools flagstat TRIO-A_2-1.dedup.bam</pre>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Before and after</div>
+    <ol class="steps">
+      <li data-task="p4-stats" data-auto="term:command line~markdup_stats.txt line~cat code=0">Read markdup's statistics. <button class="do showme" type="button" data-term="cat TRIO-A_2-1.markdup_stats.txt">show me</button></li>
+      <li data-task="p4-flagstat" data-auto="term:command line~flagstat line~dedup.bam code=0">Run <code>samtools flagstat</code> on the BAM file before and after.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p4-q2" data-label="Q4.2">
+    <div class="q-text">What has changed in the flagstat output, and what has not? What does that tell you about what markdup does to the reads?</div>
+    <div class="q-model"><p>The total number of reads is the same, but the <i>duplicates</i> line has gone from 0 to the number that markdup marked. markdup sets the duplicate flag (1024) on these reads and keeps them in the file. Variant callers and coverage programs skip flagged reads unless you ask them not to, and the reads are still there if you need them.</p></div>
+  </div>
+  <p>The three files in between are no longer needed:</p>
+  <pre class="code" data-run="term">rm TRIO-A_2-1.namecollate.bam TRIO-A_2-1.fixmate.bam TRIO-A_2-1.positionsort.bam</pre>
+  <div class="callout concept">
+    <div class="co-t">The same steps in one line</div>
+    <p>With pipes, the four steps need no files in between: <code>samtools collate -O TRIO-A_2-1.bwa.bam | samtools fixmate -m - - | samtools sort - | samtools markdup - TRIO-A_2-1.dedup.bam</code>. The pipeline in Practical 7 does it this way. <code>-O</code> sends collate's output to the pipe, and <code>-</code> stands for the pipe in the commands after it.</p>
+  </div>
+</section>
+
+<!-- =====================================================================
+     2 · BASE QUALITY RECALIBRATION
+     ===================================================================== -->
+<section class="chapter" id="bqsr" data-num="2" data-title="Base qualities" data-bench="terminal" hidden>
+  <h1>Base quality score recalibration</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">Q4.3 and Q4.4</span></div>
+  <p class="lede">Sequencers sometimes over- or under-estimate how confident they are in a base call, and the error depends on things such as the position in the read and the neighbouring bases. Base quality score recalibration (BQSR) measures the real error rate in your data and corrects the quality scores.</p>
+  <p>BQSR counts mismatches against the reference. True variants also look like mismatches, so it needs lists of <b>known variant sites</b> to ignore: on the VM, dbSNP and a set of known indels, cut down to our regions. They are in your course folder too, in <code>../resources</code>. On the VM, GATK did it in two steps. GATK is not on this site, so these commands are for reading only:</p>
+  <pre class="code">gatk BaseRecalibrator -R ../reference/GRCh38_GM5.fa -I TRIO-A_2-1.dedup.bam \
+  -L ../resources/regions_GRCh38.bed \
+  --known-sites ../resources/dbsnp157_GM5.vcf.gz \
+  --known-sites ../resources/Mills_1000G_indels_GM5.vcf.gz \
+  -O TRIO-A_2-1.recal.table
+gatk ApplyBQSR -R ../reference/GRCh38_GM5.fa -I TRIO-A_2-1.dedup.bam \
+  --bqsr-recal-file TRIO-A_2-1.recal.table -O TRIO-A_2-1.recal.bam</pre>
+  <p>The first step builds a table of how often bases of each reported quality, in each position of the read and each sequence context, actually mismatch the reference away from the known sites. The second step gives every base a new quality from that table. Many laboratories now skip BQSR for modern Illumina data, because it changes the variant calls very little and takes a long time; the variant callers of this site work from the qualities the sequencer reported.</p>
+  <div class="q" data-q="p4-q3" data-label="Q4.3">
+    <div class="q-text">Why does BQSR need lists of known variant sites? What would happen without them?</div>
+    <div class="q-model"><p>BQSR treats every mismatch against the reference as a sequencing error. A real variant would be counted as many errors, one in every read that carries it, so the tool would wrongly lower the qualities of good bases. The lists of known sites mask the positions where real variation is expected. (Variants that are not in the lists, such as a patient's rare ones, are too few to matter.)</p></div>
+  </div>
+  <p>Count how many different quality characters appear in the first 10,000 reads. <code>cut -f 11</code> takes the quality column, <code>fold -w 1</code> puts each character on a line of its own, and <code>sort -u</code> keeps one of each:</p>
+  <pre class="code" data-run="term">samtools view TRIO-A_2-1.dedup.bam | head -10000 | cut -f 11 | fold -w 1 | sort -u | wc -l</pre>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Quality values</div>
+    <ol class="steps">
+      <li data-task="p4-qual" data-auto="term:command line~fold -w 1 code=0">Count the different quality characters in the first 10,000 reads. <button class="do showme" type="button" data-term="samtools view TRIO-A_2-1.dedup.bam | head -10000 | cut -f 11 | fold -w 1 | sort -u | wc -l">show me</button></li>
+    </ol>
+  </div>
+  <div class="q" data-q="p4-q4" data-label="Q4.4">
+    <div class="q-text">How many different quality values are there? On the VM, the BAM file after BQSR had many more, and it was larger than the file before. Why would that be?</div>
+    <div class="q-model"><p>The sequencer binned its qualities into a handful of values (Q2.5), so only a few characters appear. BQSR gives each base its own estimate, so the recalibrated qualities take many more values. Data with fewer different values compresses better, which is why the recalibrated BAM file is larger.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     3 · COVERAGE
+     ===================================================================== -->
+<section class="chapter" id="coverage" data-num="3" data-title="Coverage" data-bench="terminal" hidden>
+  <h1>Is the coverage good enough?</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q4.5 to Q4.7</span></div>
+  <p class="lede">A variant can only be called where there are reads. Clinical laboratories set minimum coverage requirements, often as the percentage of the target bases covered by 20 or more reads (20×). mosdepth measures coverage quickly, and it skips duplicates.</p>
+  <p>Run it over our six regions with four thresholds:</p>
+  <pre class="code" data-run="term-run">mosdepth --by ../resources/regions_GRCh38.bed --thresholds 1,10,20,30 TRIO-A_2-1 TRIO-A_2-1.dedup.bam
+cat TRIO-A_2-1.mosdepth.summary.txt
+zcat TRIO-A_2-1.regions.bed.gz</pre>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Coverage over the regions</div>
+    <ol class="steps">
+      <li data-task="p4-mosdepth" data-auto="term:command line~mosdepth line~regions_GRCh38.bed code=0">Run mosdepth over the six regions. It takes about 20 seconds.</li>
+      <li data-task="p4-summary" data-auto="term:command line~mosdepth.summary.txt code=0">Read its summary and the mean depth of each region.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p4-q5" data-label="Q4.5">
+    <div class="q-text">What is the mean depth over the six regions together (the line <code>total_region</code>)? Which region has the lowest mean depth? Why is the mean depth over the whole of chr2 so low?</div>
+    <div class="q-model"><p>The fourth column of the summary is the mean depth; the <code>_region</code> lines are for the regions in the BED file, and <code>regions.bed.gz</code> gives each region's own mean in its last column. The whole of chr2 is 242 Mb long, but our reads come only from the BMPR2 region (about 0.4 Mb), so averaged over the whole chromosome the depth is tiny.</p></div>
+  </div>
+  <p>The thresholds file counts, for each region, how many bases reach 1×, 10×, 20× and 30×. This command turns the 20× column (column 7) into a percentage of the region's length:</p>
+  <pre class="code" data-run="term">zcat TRIO-A_2-1.thresholds.bed.gz | awk 'NR > 1 {printf "%s\t%.1f%%\n", $4, 100 * $7 / ($3 - $2)}'</pre>
+  <div class="q" data-q="p4-q6" data-label="Q4.6">
+    <div class="q-text">What percentage of each region is covered at 20× or more?</div>
+    <div class="q-model"><p>The command prints one line for each region. The regions include introns and the DNA between genes, so a few percent of bases below 20× is normal for whole-genome data at about 30×: what matters most is the coding sequence, which comes next.</p></div>
+  </div>
+  <p>For a diagnostic report, the coding sequence matters most. <code>GM5_coding_exons.bed</code> lists the coding part of every exon of the six genes (MANE Select transcripts). Run mosdepth again over these exons and list any exon with bases below 20×:</p>
+  <pre class="code" data-run="term-run">mosdepth --no-per-base --by ../resources/GM5_coding_exons.bed --thresholds 20 TRIO-A_2-1.cds TRIO-A_2-1.dedup.bam
+zcat TRIO-A_2-1.cds.thresholds.bed.gz | awk 'NR > 1 && $5 < $3 - $2 {print $4, $5, $3 - $2}'</pre>
+  <p>Each line shows an exon, the number of its bases covered at 20× or more, and its length.</p>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Coverage of the coding exons</div>
+    <ol class="steps">
+      <li data-task="p4-thr" data-auto="term:command line~thresholds.bed.gz line~awk code=0">Turn the 20× counts of the regions into percentages.</li>
+      <li data-task="p4-cds" data-auto="term:command line~mosdepth line~GM5_coding_exons.bed code=0">Run mosdepth over the coding exons.</li>
+      <li data-task="p4-cds-low" data-auto="term:command line~cds.thresholds.bed.gz code=0">List the exons with bases below 20×.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p4-q7" data-label="Q4.7">
+    <div class="q-text">Which coding exons have bases below 20×, and which is worst? If this were a diagnostic test, what would you do about it?</div>
+    <div class="q-model"><p>The worst exon is the one with the smallest share of its bases at 20× (divide the second number by the third). A report should state the coverage achieved and list the gaps in clinically relevant genes. Gaps can be filled by another method, such as Sanger sequencing of the exon, if a variant there would change the patient's management. In whole-genome data there is no capture kit, so poor coverage usually comes from GC-rich sequence or repeats rather than from probe design.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     4 · THE GENOME BROWSER
+     ===================================================================== -->
+<section class="chapter" id="browser" data-num="4" data-title="Genome browser" data-bench="igv" hidden>
+  <h1>Look at the reads in the genome browser</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q4.8 to Q4.10</span></div>
+  <p class="lede">The Integrative Genomics Viewer (IGV) shows reads aligned to the genome. The Genome browser tab on the right is igv.js, the version of IGV that runs in a web page. Its controls are a little different from the desktop IGV of the VM, but it shows the same things.</p>
+  <p>The genome it shows is the course reference, with the MANE Select genes of the six regions in the bottom track; it comes with the site. GRCh38 as the IGV team hosts it, with all its genes, is in the <i>Genome</i> list too, and needs the internet. Load your BAM file from the terminal:</p>
+  <pre class="code" data-run="term">igv TRIO-A_2-1.dedup.bam --locus TBX4</pre>
+  <ul>
+    <li>The box at the top takes a gene name (TBX4) or a position (chr17:61,452,000-61,486,000). Press <span class="kbd">Enter</span> to go there.</li>
+    <li>Drag the view sideways to move, and use + and − at the top right to zoom. The reads appear when you have zoomed in to about 30 kb or less.</li>
+    <li>Each bar is a read. Coloured marks are bases that differ from the reference; a column of the same colour through about half the reads suggests a heterozygous variant. Click a read to see its details: its name, MAPQ, read group and more.</li>
+    <li>The gear at the right of the reads track has the display settings, among them <i>View as pairs</i> and the colouring of the reads.</li>
+    <li><b>Add my files…</b> loads more files from your folder, and <b>Save image</b> downloads the view as a picture.</li>
+  </ul>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4M14 10v4M11 16v4"/></svg>In the genome browser</div>
+    <ol class="steps">
+      <li data-task="p4-igv" data-auto="term:command line~igv line~dedup.bam code=0">Load <code>TRIO-A_2-1.dedup.bam</code> with the <code>igv</code> command. <button class="do showme" type="button" data-term="igv TRIO-A_2-1.dedup.bam --locus TBX4">show me</button></li>
+      <li data-task="p4-reads" data-auto="igv:click">Zoom in on TBX4 until you see the reads, and click one of them.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p4-q8" data-label="Q4.8">
+    <div class="q-text">Go to <code>chr17:61,351,500-61,353,500</code> (type it in the box, or press <button class="do" type="button" data-igv="chr17:61,351,500-61,353,500">go there</button>). What happens to the coverage, and why?</div>
+    <div class="q-model"><p>There are no reads on the left, then the coverage climbs to its usual level over a few hundred bases. This is the start of the TBX4 region that was taken from the original whole-genome data (it starts at chr17:61,352,405, as in <code>regions_GRCh38.bed</code>): the data simply stop there. The ramp comes from reads that overlap the edge, and from their mates.</p></div>
+  </div>
+  <p>Now go to WDR53: type <code>WDR53</code> in the box, or <button class="do" type="button" data-igv="chr3:196,552,000-196,570,000">go to WDR53</button>, and zoom in to see the reads. Open the gear at the right of the reads track and tick <i>View as pairs</i>; open it again and, under <i>Color by</i>, choose <i>insert size (TLEN)</i>. Pairs whose insert size is much larger than usual are drawn in red. <i>Show soft clips</i>, in the same menu, shows the parts of reads that did not align. Move along the gene and look carefully at the coverage track at the top and at the colours of the pairs.</p>
+  <div class="q" data-q="p4-q9" data-label="Q4.9">
+    <div class="q-text">Do you see anything unusual in WDR53? If so, where is it, what could explain it, and roughly how big is it?</div>
+    <div class="q-model"><p>Three things in the reads point to a stretch of DNA that is missing from one copy of a chromosome (a heterozygous deletion): the coverage falls to about half over the stretch; read pairs that span it align further apart than the library's usual insert size, so they are coloured; and reads stop at the same positions at both ends of it, with the rest of the read clipped off (split reads). The size of the stretch is the size of the deletion. The small-variant callers of Practical 5 cannot report a change this long; Practical 7 comes back to it with the parents' reads.</p></div>
+  </div>
+  <p>Finally, practise making a small BAM file for one region, as you might to share an example. This writes the WDR53 region of <code>regions_GRCh38.bed</code> to a new file:</p>
+  <pre class="code" data-run="term">samtools view -b -o TRIO-A_2-1.WDR53.bam TRIO-A_2-1.dedup.bam chr3:196454186-196668674</pre>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>A BAM file of one region</div>
+    <ol class="steps">
+      <li data-task="p4-wdr" data-auto="term:command line~TRIO-A_2-1.WDR53.bam line~samtools view code=0">Write the reads of the WDR53 region to <code>TRIO-A_2-1.WDR53.bam</code>.</li>
+      <li data-task="p4-wdridx" data-check="file:~/GM5_family/work/TRIO-A_2-1.WDR53.bam.bai">Index it.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p4-q10" data-label="Q4.10">
+    <div class="q-text">Write and run the command to index <code>TRIO-A_2-1.WDR53.bam</code>. What command did you use?</div>
+    <div class="q-model"><p><code>samtools index TRIO-A_2-1.WDR53.bam</code></p></div>
+  </div>
+  <h2 id="summary">Summary</h2>
+  <p><code>TRIO-A_2-1.dedup.bam</code> is now ready for variant calling: its duplicates are flagged. You have measured how well the six regions and their coding exons are covered, found the exons that a report would need to mention, and looked at the reads in the genome browser. In <a href="practical-5.html">Practical 5</a> you call the proband's variants from <code>TRIO-A_2-1.dedup.bam</code>; keep it, and its index.</p>
+</section>
+
+<!-- =====================================================================
+     5 · GOING FURTHER
+     ===================================================================== -->
+<section class="chapter" id="further" data-num="5" data-title="Going further" data-bench="terminal" hidden>
+  <h1>Going further</h1>
+  <div class="meta-row"><span class="pill ext">Extension</span><span class="pill time">About 20 minutes</span></div>
+  <div class="optional">
+    <h2 id="g-plot">Part 1: plot the coverage across WDR53</h2>
+    <p><code>samtools depth</code> reports the depth at every position (<code>-a</code> includes positions with no reads). Write the depth across WDR53 to a file:</p>
+    <pre class="code" data-run="term">samtools depth -a -r chr3:196550000-196575000 TRIO-A_2-1.dedup.bam > WDR53_depth.txt</pre>
+    <p>Then plot it in R, in the Notebook tab of this page. <b>Add to notebook</b> puts the code into a new cell; run the cell with <span class="kbd">Shift</span>+<span class="kbd">Enter</span>. R is loaded from the internet the first time, which takes a little while.</p>
+    <pre class="code" data-run="r">data &lt;- read.table("WDR53_depth.txt", sep = "\t")
+plot(data$V2, data$V3, type = "l", xlab = "chr3 position", ylab = "depth")</pre>
+    <p>If you saw something unusual in WDR53, mark where it starts and ends with vertical lines: add <code>abline(v = c(START, END), col = "red")</code> to the cell, with your own positions in place of START and END, and run it again.</p>
+    <p>Try adding <code>-Q 20</code> (minimum mapping quality) and <code>-q 20</code> (minimum base quality) to <code>samtools depth</code>. How does the depth change?</p>
+    <div class="activity">
+      <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4"/></svg>Optional</div>
+      <ol class="steps">
+        <li data-task="p4-g-depth" data-auto="term:command line~WDR53_depth.txt code=0">Write the depth across WDR53 to <code>WDR53_depth.txt</code>.</li>
+        <li data-task="p4-g-plot">Plot it in the notebook.</li>
+      </ol>
+    </div>
+    <h2 id="g-dups">Part 2: the effect of duplicates on coverage</h2>
+    <p>mosdepth leaves out reads flagged as duplicates (and unmapped, secondary and failed reads): its default <code>--flag 1796</code> is the sum of those flags. Run it on <code>TRIO-A_2-1.dedup.bam</code> with <code>--flag 772</code>, which counts duplicates, and compare the mean depth of the regions with your first run:</p>
+    <pre class="code" data-run="term-run">mosdepth --no-per-base --flag 772 --by ../resources/regions_GRCh38.bed TRIO-A_2-1.withdups TRIO-A_2-1.dedup.bam
+zcat TRIO-A_2-1.withdups.regions.bed.gz
+zcat TRIO-A_2-1.regions.bed.gz</pre>
+    <p>How much of the apparent coverage was duplicates?</p>
+  </div>
+</section>
+
+<!-- =====================================================================
+     ★ · COMMANDS
+     ===================================================================== -->
+<section class="chapter" id="commands" data-num="★" data-title="Commands" data-bench="terminal" hidden>
+  <h1>The commands of this practical</h1>
+  <p class="lede">The main commands above, in one place.</p>
+  <table class="table">
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>samtools collate</code>, <code>fixmate -m</code>, <code>sort</code>, <code>markdup</code></td><td>Mark duplicate reads, in four steps</td></tr>
+    <tr><td><code>samtools flagstat in.bam</code></td><td>Count reads by their FLAG, duplicates included</td></tr>
+    <tr><td><code>mosdepth --by REGIONS.bed --thresholds 1,10,20,30 PREFIX in.bam</code></td><td>Mean depth over regions, and the bases at each threshold</td></tr>
+    <tr><td><code>zcat PREFIX.thresholds.bed.gz | awk …</code></td><td>Turn the bases at a threshold into a percentage</td></tr>
+    <tr><td><code>igv in.bam --locus GENE</code></td><td>Show a BAM file in the genome browser, at a gene or a position</td></tr>
+    <tr><td><code>samtools view -b -o out.bam in.bam chr:start-end</code></td><td>Write the reads of one region to a new BAM file</td></tr>
+    <tr><td><code>samtools depth -a -r chr:start-end in.bam</code></td><td>The depth at every position of a region</td></tr>
+  </table>
+</section>
+
+    </aside>
+
+    <div class="splitter" role="separator" aria-orientation="vertical" title="Drag to change the width; double-click to reset it"></div>
+
+    <section class="bench" aria-label="Workbench">
+      <div class="wb-tabs" role="tablist">
+        <button class="wb-tab rail-btn" type="button" id="helpRail" title="Show the instructions (Ctrl+\)" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 10l2 2-2 2"/></svg><span>Instructions</span></button>
+        <button class="wb-tab on" type="button" role="tab" data-wb="terminal" title="Terminal"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg><span class="lbl">Terminal</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="editor" title="Files"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H7l-4 9z"/><path d="M3 19l3.5-8H22l-3.5 8z"/></svg><span class="lbl">Files</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="igv" title="Genome browser"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4M14 10v4M11 16v4"/></svg><span class="lbl">Genome browser</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="notebook" title="Notebook"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4"/></svg><span class="lbl">Notebook</span><span class="dot"></span></button>
+      </div>
+      <div class="wb-body">
+        <div class="wb-pane" data-wb="terminal"><div id="termRoot"></div></div>
+        <div class="wb-pane" data-wb="editor" hidden><div id="edRoot"></div></div>
+        <div class="wb-pane" data-wb="igv" hidden><div id="igvRoot"></div></div>
+        <div class="wb-pane" data-wb="notebook" hidden><div id="nbRoot"></div></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<noscript><p style="padding:20px">This page needs JavaScript.</p></noscript>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/vfs.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/shell-lang.js"></script>
+<script src="assets/js/tools-wasm.js"></script>
+<script src="assets/js/shell-extra.js"></script>
+<script src="assets/js/shell-wb.js"></script>
+<script src="assets/js/terminal.js"></script>
+<script src="assets/js/gm5-term.js"></script>
+<script src="assets/js/gm5-lift.js"></script>
+<script src="assets/js/md5.js"></script>
+<script src="assets/vendor/codemirror/codemirror.js"></script>
+<script src="assets/vendor/codemirror/python.js"></script>
+<script src="assets/vendor/codemirror/r.js"></script>
+<script src="assets/vendor/codemirror/yaml.js"></script>
+<script src="assets/vendor/codemirror/shell.js"></script>
+<script src="assets/vendor/codemirror/markdown.js"></script>
+<script src="assets/vendor/codemirror/javascript.js"></script>
+<script src="assets/vendor/codemirror/matchbrackets.js"></script>
+<script src="assets/vendor/codemirror/closebrackets.js"></script>
+<script src="assets/vendor/codemirror/comment.js"></script>
+<script src="assets/vendor/dompurify/purify.min.js"></script>
+<script src="assets/vendor/marked/marked.min.js"></script>
+<script src="assets/js/project.js"></script>
+<script src="assets/js/kernels.js"></script>
+<script src="assets/js/notebook.js"></script>
+<script src="assets/js/pysync.js"></script>
+<script src="assets/js/pdfview.js"></script>
+<script src="assets/js/editor.js"></script>
+<script src="assets/js/uniprot.js"></script>
+<script src="assets/js/pdb.js"></script>
+<script src="assets/js/apis.js"></script>
+<script src="assets/js/igv-panel.js"></script>
+<script src="assets/js/gm5-data.js"></script>
+<script src="assets/js/practical.js"></script>
+<script src="assets/js/page-gm5.js"></script>
+<script src="assets/js/app-gm5.js"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+{
+ "about": "The BWA and Bowtie2 indexes hold only the six course regions (each gene with 100 kb either side, and 5 kb more). The terminal moves every alignment onto the GRCh38 chromosomes with these offsets.",
+ "chromosomes": [
+  [
+   "chr2",
+   242193529
+  ],
+  [
+   "chr3",
+   198295559
+  ],
+  [
+   "chr4",
+   190214555
+  ],
+  [
+   "chr8",
+   145138636
+  ],
+  [
+   "chr17",
+   83257441
+  ]
+ ],
+ "slices": {
+  "chr2_202271937_202672751": [
+   "chr2",
+   202271936
+  ],
+  "chr3_13427325_13743424": [
+   "chr3",
+   13427324
+  ],
+  "chr3_196449186_196673674": [
+   "chr3",
+   196449185
+  ],
+  "chr4_54973478_55230589": [
+   "chr4",
+   54973477
+  ],
+  "chr8_54352936_54565888": [
+   "chr8",
+   54352935
+  ],
+  "chr17_61347405_61590110": [
+   "chr17",
+   61347404
+  ]
+ }
+}

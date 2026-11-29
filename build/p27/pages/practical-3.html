@@ -1,0 +1,375 @@
+<!-- =====================================================================
+     0 · INTRODUCTION
+     ===================================================================== -->
+<section class="chapter" id="intro" data-num="0" data-title="Introduction" data-bench="terminal">
+  <h1>Alignment to the reference genome</h1>
+  <div class="meta-row"><span class="pill time">About an hour</span><span class="pill">On the course: Tuesday 10:00</span></div>
+  <p class="lede">You align the proband's trimmed reads to the reference genome with BWA-MEM, convert the output from SAM to BAM, sort and index it with samtools and read the BAM header. Then you align the same reads with Bowtie2 and compare the two aligners.</p>
+  <p>The programs are the ones on the course VM: BWA-MEM, Bowtie2 and samtools. The reference is set up differently, because the VM's indexes are too big for a web page; chapter 1 explains how, and what it changes.</p>
+
+  <h2 id="learn">What you will learn</h2>
+  <ol>
+    <li>Explain what reference index files are and which program uses each one</li>
+    <li>Align paired-end reads with BWA-MEM, adding a read group</li>
+    <li>Convert, sort and index alignments with samtools, and read a BAM header and record</li>
+    <li>Align the same reads with Bowtie2 and compare mapping rate, proper pairs and mapping quality</li>
+    <li>Convert a BAM file to CRAM</li>
+  </ol>
+
+  <h2 id="before">Before you start</h2>
+  <p>This practical starts from the trimmed reads that you made in <a href="practical-2.html">Practical 2</a>.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:check-->Ready to start</div>
+    <ol class="steps">
+      <li data-task="p3-in1" data-check="file:~/GM5_family/work/TRIO-A_2-1_R1.trim.paired.fastq.gz"><code>TRIO-A_2-1_R1.trim.paired.fastq.gz</code> is in <code>~/GM5_family/work</code>.</li>
+      <li data-task="p3-in2" data-check="file:~/GM5_family/work/TRIO-A_2-1_R2.trim.paired.fastq.gz"><code>TRIO-A_2-1_R2.trim.paired.fastq.gz</code> is there too.</li>
+    </ol>
+  </div>
+  <details class="catchup">
+    <summary>If you have not done Practical 2</summary>
+    <p>These commands make the two trimmed files from the proband's reads in one step, with the same settings as Practical 2 (adapter and quality trimming together, as the pipeline of Practical 7 does it). They take about 20 seconds. The proband's reads must be in <code>~/GM5_family/data/proband</code>: if they are not, add them on the <a href="index.html#reads">start page</a>.</p>
+    <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work
+cd ~/GM5_family/work
+fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json</pre>
+  </details>
+  <p>Run every command from inside <code>~/GM5_family/work</code>. The questions are numbered Q3.1 to Q3.15; type your answers in the boxes, and <b>My answers</b> at the top downloads them.</p>
+  <div class="name-field"><label for="studentName"><b>Your name</b> (if you want it on your downloaded answers):</label> <input id="studentName" type="text" data-student-name autocomplete="name"></div>
+</section>
+
+<!-- =====================================================================
+     1 · THE REFERENCE AND ITS INDEXES
+     ===================================================================== -->
+<section class="chapter" id="reference" data-num="1" data-title="Reference" data-bench="terminal" hidden>
+  <h1>The reference genome and its indexes</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q3.1 to Q3.4</span></div>
+  <p class="lede">An aligner cannot search a whole genome base by base for every read. Each aligner first builds an index of the reference, a data structure in which it can look up very quickly where a short sequence occurs.</p>
+  <p>Move to your working folder and look at the reference folder:</p>
+  <pre class="code" data-run="term-run">cd ~/GM5_family/work
+ls -lh ../reference</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->The reference folder</div>
+    <ol class="steps">
+      <li data-task="p3-lsref" data-auto="term:command line~ls line~reference code=0">List the files in <code>../reference</code>. <button class="do showme" type="button" data-term="ls -lh ../reference">show me</button></li>
+      <li data-task="p3-fai" data-auto="term:command line~cut line~.fai code=0">Show the names and lengths of the sequences with <code>cut -f 1,2 ../reference/GRCh38_GM5.fa.gz.fai</code>. <button class="do showme" type="button" data-term="cut -f 1,2 ../reference/GRCh38_GM5.fa.gz.fai">show me</button></li>
+    </ol>
+  </div>
+  <div class="q" data-q="p3-q1" data-label="Q3.1">
+    <div class="q-text">Group the files in <code>../reference</code> by the program that uses them. Which belong to samtools, which to BWA and which to Bowtie2?</div>
+    <div class="q-model"><p><code>GRCh38_GM5.fa.gz</code> is the sequence itself, compressed with bgzip. Its <code>.fai</code> index (from <code>samtools faidx</code>) and <code>.gzi</code> index (for the compression) let samtools, bcftools and the genome browser jump to any position. <code>.amb</code>, <code>.ann</code>, <code>.bwt</code>, <code>.pac</code> and <code>.sa</code> are the BWA index. <code>.1.bt2</code>, <code>.2.bt2</code>, <code>.3.bt2</code>, <code>.4.bt2</code>, <code>.rev.1.bt2</code> and <code>.rev.2.bt2</code> are the Bowtie2 index. <code>GRCh38_GM5.lift.json</code> belongs to this site (see below). The VM also has a <code>.dict</code> file, the sequence dictionary that GATK and Picard need.</p></div>
+  </div>
+  <p>The <code>.fai</code> file is a small table with one line for each sequence. Its first two columns are the name and the length of the sequence.</p>
+  <div class="q" data-q="p3-q2" data-label="Q3.2">
+    <div class="q-text">How many sequences are in our reference, and how long is chr17?</div>
+    <div class="q-model"><p>Five sequences: chr2 (242,193,529 bases), chr3 (198,295,559), chr4 (190,214,555), chr8 (145,138,636) and chr17 (83,257,441). These are the full GRCh38 lengths.</p></div>
+  </div>
+
+  <div class="callout concept">
+    <div class="co-t">This site's reference</div>
+    <p>On the VM, the reference is the whole of chromosomes 2, 3, 4, 8 and 17, and the BWA and Bowtie2 indexes of it take 2.6 GB, too much for a web page. On this site the two indexes hold only the six course regions, each gene with 100 kb of DNA either side (and 5 kb more). After <code>bwa mem</code> or <code>bowtie2</code> has finished, the terminal moves every alignment from its region onto the GRCh38 chromosome, using the offsets in <code>GRCh38_GM5.lift.json</code>, and says so. The positions in your BAM files are therefore the same GRCh38 positions as on the VM.</p>
+    <p><code>GRCh38_GM5.fa.gz</code> has the five chromosomes at their full length, with the real sequence in the six regions and N everywhere else, which compresses to almost nothing. samtools and bcftools read it as they read the VM's reference.</p>
+  </div>
+
+  <h2 id="r-index">1.1 Build an index yourself</h2>
+  <p>Building the BWA index of the VM's reference took about 20 minutes, and the Bowtie2 index about 23 minutes. To see what indexing involves, cut out the TBX4 region (233 kb) and index that instead. <code>samtools faidx</code> with a region extracts that piece of sequence:</p>
+  <pre class="code" data-run="term-run">samtools faidx ../reference/GRCh38_GM5.fa.gz chr17:61352405-61585110 > TBX4_region.fa
+head -2 TBX4_region.fa
+time bwa index TBX4_region.fa
+samtools faidx TBX4_region.fa
+samtools dict TBX4_region.fa -o TBX4_region.dict
+ls -l TBX4_region*</pre>
+  <p class="hint">On the VM the last indexing step was <code>gatk CreateSequenceDictionary</code>. <code>samtools dict</code> writes the same kind of file.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Index the TBX4 region</div>
+    <ol class="steps">
+      <li data-task="p3-cut" data-auto="term:command line~TBX4_region.fa line~faidx line~GRCh38_GM5 code=0">Extract the TBX4 region into <code>TBX4_region.fa</code>.</li>
+      <li data-task="p3-bwaidx" data-auto="term:command line~bwa index code=0">Build its BWA index.</li>
+      <li data-task="p3-faidx" data-auto="term:command line~samtools faidx TBX4_region.fa code=0">Index it with <code>samtools faidx</code>.</li>
+      <li data-task="p3-dict" data-auto="term:command line~samtools dict code=0">Make its sequence dictionary with <code>samtools dict</code>.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p3-q3" data-label="Q3.3">
+    <div class="q-text">Which files did <code>bwa index</code>, <code>samtools faidx</code> and <code>samtools dict</code> create? Roughly how long did <code>bwa index</code> take?</div>
+    <div class="q-model"><p>BWA made <code>TBX4_region.fa.amb</code>, <code>.ann</code>, <code>.bwt</code>, <code>.pac</code> and <code>.sa</code>; samtools faidx made <code>TBX4_region.fa.fai</code>; samtools dict made <code>TBX4_region.dict</code>. For 233 kb, <code>bwa index</code> takes about a second, against about 20 minutes for the VM's reference: indexing time grows with the size of the genome.</p></div>
+  </div>
+  <div class="q" data-q="p3-q4" data-label="Q3.4">
+    <div class="q-text">Our reads come from only six regions, but on the VM they are aligned to the whole of five chromosomes. Why is that better than a reference of just those regions? This site's indexes do hold only the six regions: what might that change?</div>
+    <div class="q-model"><p>An aligner can only judge whether a read belongs somewhere if it can see the alternatives. With a reference of only the six regions, reads that come from repeats, paralogues or pseudogenes elsewhere in the genome can only be put somewhere in the six regions. They then align where they do not belong, with mapping qualities that look better than they should, and their differences from the reference can look like variants. The whole genome would be best; five whole chromosomes is the compromise that fits on the VMs. On this site a few more reads may align than on the VM, and some with a higher mapping quality, which is one reason why your numbers will differ a little from the course book.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     2 · BWA-MEM
+     ===================================================================== -->
+<section class="chapter" id="bwa" data-num="2" data-title="BWA-MEM" data-bench="terminal" hidden>
+  <h1>Align the reads with BWA-MEM</h1>
+  <div class="meta-row"><span class="pill time">About 20 minutes</span><span class="pill">Q3.5 to Q3.9</span></div>
+  <p class="lede">BWA-MEM is the standard aligner for Illumina reads of 70 bases or longer. You add a read group to every read, align the trimmed pairs, and look at the result.</p>
+  <p>A <b>read group</b> records which sample, library and sequencing lane a read came from, so that later programs can treat each lane or library separately. GATK refuses to work on reads without one, and the variant callers take the sample's name from it.</p>
+  <table class="table">
+    <tr><th>Read group tag</th><th>Our value</th><th>Meaning</th></tr>
+    <tr><td><code>ID</code></td><td><i>flowcell.lane</i></td><td>the read group's identifier: here the flowcell and lane of Q2.3, joined by a dot</td></tr>
+    <tr><td><code>SM</code></td><td><code>TRIO-A_2-1</code></td><td>the sample name, which variant callers use as the sample's name in the VCF file</td></tr>
+    <tr><td><code>LB</code></td><td><code>TRIO-A_2-1_lib1</code></td><td>the library; duplicates are found within each library</td></tr>
+    <tr><td><code>PL</code></td><td><code>ILLUMINA</code></td><td>the sequencing platform</td></tr>
+    <tr><td><code>PU</code></td><td><i>flowcell.lane</i></td><td>the platform unit: the flowcell and lane again</td></tr>
+  </table>
+  <p>Rather than typing the flowcell and lane, let the shell read them from the first read name and keep them in a variable, <code>RGID</code>. <code>cut -d: -f1,2</code> takes the first two fields of the name, <code>tr -d @</code> deletes the <code>@</code>, and <code>tr : .</code> turns the colon into a dot:</p>
+  <pre class="code" data-run="term-run">RGID=$(zcat TRIO-A_2-1_R1.trim.paired.fastq.gz | head -1 | cut -d: -f1,2 | tr -d @ | tr : .)
+echo $RGID</pre>
+  <p>Check that it matches your answer to Q2.3. Now align the trimmed pairs. <code>-t 2</code> uses two threads, and <code>time</code> in front of the command reports how long it took. In the read group, <code>$RGID</code> is replaced by the value of the variable, and BWA turns each <code>\t</code> into a tab:</p>
+  <pre class="code" data-run="term-run">time bwa mem -t 2 \
+  -R "@RG\tID:$RGID\tSM:TRIO-A_2-1\tLB:TRIO-A_2-1_lib1\tPL:ILLUMINA\tPU:$RGID" \
+  ../reference/GRCh38_GM5.fa.gz \
+  TRIO-A_2-1_R1.trim.paired.fastq.gz TRIO-A_2-1_R2.trim.paired.fastq.gz \
+  > TRIO-A_2-1.bwa.sam
+ls -lh TRIO-A_2-1.bwa.sam</pre>
+  <div class="callout warn">
+    <div class="co-t"><!--ICON:warning-->The variable lasts until you reload the page</div>
+    <p>A shell variable is forgotten when the page is reloaded or closed. If <code>echo $RGID</code> prints an empty line, run the <code>RGID=</code> command again before you align. The read group goes inside double quotes, so that the shell replaces <code>$RGID</code>, with no spaces in it.</p>
+  </div>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Align with BWA-MEM</div>
+    <ol class="steps">
+      <li data-task="p3-rgid" data-auto="term:command line~RGID= code=0">Read the flowcell and lane into <code>RGID</code>, and print it.</li>
+      <li data-task="p3-bwa" data-auto="term:command line~bwa mem line~TRIO-A_2-1.bwa.sam code=0">Align the reads into <code>TRIO-A_2-1.bwa.sam</code>. It takes about a minute, and the terminal then says that it has put the alignments onto the GRCh38 chromosomes.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p3-q5" data-label="Q3.5">
+    <div class="q-text">How long did the alignment take, and how big is the SAM file?</div>
+    <div class="q-model"><p><code>time</code> prints three times; <code>real</code> is the time you waited. <code>ls -lh</code> gives the size in its fifth column. On the course machines BWA-MEM took about a minute too; the programs on this site run more slowly than on a VM, but the reference index here is much smaller.</p></div>
+  </div>
+
+  <h2 id="b-look">2.1 Look at the alignments</h2>
+  <p>A SAM file has a header (lines starting with <code>@</code>) and then one line for each alignment. Look at the first read pair after the header:</p>
+  <pre class="code" data-run="term">grep -v '^@' TRIO-A_2-1.bwa.sam | head -2</pre>
+  <p>The columns are the read name, the FLAG, the chromosome, the position, the mapping quality (MAPQ), the CIGAR string, the mate's chromosome (<code>=</code> means the same one), the mate's position, the insert size (TLEN), the sequence and the qualities, and then optional tags. <code>samtools flags</code> translates a FLAG into words:</p>
+  <pre class="code" data-run="term">samtools flags 83</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->One read pair</div>
+    <ol class="steps">
+      <li data-task="p3-grep" data-auto="term:command line~grep -v line~TRIO-A_2-1.bwa.sam code=0">Show the first two alignments. <button class="do showme" type="button" data-term="grep -v '^@' TRIO-A_2-1.bwa.sam | head -2">show me</button></li>
+      <li data-task="p3-flags" data-auto="term:command line~samtools flags code=0">Translate the FLAG of the first read with <code>samtools flags</code>. <button class="do showme" type="button" data-term="samtools flags 83">show me</button></li>
+    </ol>
+  </div>
+  <div class="q" data-q="p3-q6" data-label="Q3.6">
+    <div class="q-text">For the first read of the file: what does its FLAG mean, and where does it align (chromosome and position), with what MAPQ and CIGAR? Which of our six regions is this? (<code>cat ../resources/regions_GRCh38.bed</code> lists them.)</div>
+    <div class="q-model"><p>Use <code>samtools flags</code> with the read's own FLAG (the second column), which may not be 83. The chromosome and position are columns 3 and 4, the MAPQ column 5 and the CIGAR column 6: <code>150M</code> means 150 bases that match or mismatch the reference, without gaps. Compare the position with the start and end of each region in the BED file. The SAM file is in the order the reads came from the sequencer, so the first read can be from any region.</p></div>
+  </div>
+
+  <h2 id="b-bam">2.2 Convert to BAM, sort and index</h2>
+  <p>BAM is the compressed, binary form of SAM. Convert the file, sort the alignments by position and index the sorted file:</p>
+  <pre class="code" data-run="term-run">samtools view -b -o TRIO-A_2-1.bwa.unsorted.bam TRIO-A_2-1.bwa.sam
+samtools sort -o TRIO-A_2-1.bwa.bam TRIO-A_2-1.bwa.unsorted.bam
+samtools index TRIO-A_2-1.bwa.bam
+ls -lh TRIO-A_2-1.bwa*</pre>
+  <table class="table">
+    <tr><th>Option</th><th>Meaning</th></tr>
+    <tr><td><code>view -b</code></td><td>write BAM instead of SAM</td></tr>
+    <tr><td><code>-o FILE</code></td><td>the name of the output file</td></tr>
+    <tr><td><code>sort</code></td><td>sort alignments by chromosome and position (<code>-n</code> sorts them by read name instead)</td></tr>
+    <tr><td><code>index</code></td><td>make an index (<code>.bai</code>) so that programs can jump straight to any region</td></tr>
+  </table>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->A sorted, indexed BAM file</div>
+    <ol class="steps">
+      <li data-task="p3-view" data-auto="term:command line~samtools view -b line~unsorted.bam code=0">Convert the SAM file to BAM.</li>
+      <li data-task="p3-sort" data-auto="term:command line~samtools sort line~TRIO-A_2-1.bwa.bam code=0">Sort it.</li>
+      <li data-task="p3-index" data-check="file:~/GM5_family/work/TRIO-A_2-1.bwa.bam.bai">Index the sorted file.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p3-q7" data-label="Q3.7">
+    <div class="q-text">Compare the sizes of the SAM, unsorted BAM and sorted BAM files. Why is the sorted BAM smaller than the unsorted one? What is the extension of the index file?</div>
+    <div class="q-model"><p>BAM is a fraction of the size of SAM. Sorting puts overlapping reads next to each other, and similar data compresses much better, so the sorted BAM is smaller still. The index is <code>TRIO-A_2-1.bwa.bam.bai</code>.</p></div>
+  </div>
+  <p>Now look at the header of the sorted BAM file:</p>
+  <pre class="code" data-run="term">samtools view -H TRIO-A_2-1.bwa.bam</pre>
+  <div class="q" data-q="p3-q8" data-label="Q3.8">
+    <div class="q-text">How many reference sequences (<code>@SQ</code> lines) are in the header? What do the <code>@RG</code> and <code>@PG</code> lines record?</div>
+    <div class="q-model"><p>Five <code>@SQ</code> lines, one for each chromosome with its length. <code>@RG</code> is the read group you added. The <code>@PG</code> lines record every program that has worked on the file, with its exact command: <code>bwa mem</code>, <code>samtools view</code>, <code>samtools sort</code> and the <code>samtools view -H</code> you have just run. The header is the file's record of how it was made. On this site there is also a <code>@CO</code> (comment) line, which says that the alignments were moved onto the chromosomes.</p></div>
+  </div>
+  <p>Look at the first three alignments of the sorted file:</p>
+  <pre class="code" data-run="term">samtools view TRIO-A_2-1.bwa.bam | head -3</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->The header and the first alignments</div>
+    <ol class="steps">
+      <li data-task="p3-header" data-auto="term:command line~samtools view -H code=0">Show the header. <button class="do showme" type="button" data-term="samtools view -H TRIO-A_2-1.bwa.bam">show me</button></li>
+      <li data-task="p3-first" data-auto="term:command line~samtools view TRIO-A_2-1.bwa.bam line~head code=0">Show the first three alignments. <button class="do showme" type="button" data-term="samtools view TRIO-A_2-1.bwa.bam | head -3">show me</button></li>
+    </ol>
+  </div>
+  <div class="q" data-q="p3-q9" data-label="Q3.9">
+    <div class="q-text">The sorted file starts with the first region, BMPR2 on chr2. Look at the first alignment: its MAPQ, its <code>NM</code> tag (the number of differences from the reference) and where its mate is (columns 7 and 8). What do you think this read is?</div>
+    <div class="q-model"><p>A read with a low MAPQ, many differences from the reference and a mate far away (on another chromosome, or not aligned) most likely belongs somewhere else in the genome: a repeat, or a part of the genome that is not in our reference. The aligner put it at the best match it could find, and its low MAPQ says that the placement is unreliable. Reads like this are one reason why variant callers ignore reads with a low MAPQ, and why the later steps look only at the six regions.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     3 · BOWTIE2
+     ===================================================================== -->
+<section class="chapter" id="bowtie2" data-num="3" data-title="Bowtie2" data-bench="terminal" hidden>
+  <h1>Align the same reads with Bowtie2</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">Q3.10</span></div>
+  <p class="lede">Bowtie2 is another widely used short-read aligner. This time the commands are connected by a pipe (<code>|</code>): the alignments that Bowtie2 writes go straight into <code>samtools sort</code>, without a SAM file in between.</p>
+  <p>The <code>-</code> at the end tells <code>samtools sort</code> to read from the pipe. Bowtie2 writes its summary to the screen (standard error), and <code>2&gt;</code> saves it in a file instead.</p>
+  <pre class="code" data-run="term-run">time bowtie2 -p 2 -x ../reference/GRCh38_GM5 \
+  -1 TRIO-A_2-1_R1.trim.paired.fastq.gz -2 TRIO-A_2-1_R2.trim.paired.fastq.gz \
+  --rg-id $RGID --rg SM:TRIO-A_2-1 --rg LB:TRIO-A_2-1_lib1 --rg PL:ILLUMINA --rg PU:$RGID \
+  2> TRIO-A_2-1.bowtie2.log | samtools sort -o TRIO-A_2-1.bt2.bam -
+samtools index TRIO-A_2-1.bt2.bam
+cat TRIO-A_2-1.bowtie2.log</pre>
+  <table class="table">
+    <tr><th>Option</th><th>Meaning</th></tr>
+    <tr><td><code>-p 2</code></td><td>use two threads</td></tr>
+    <tr><td><code>-x ../reference/GRCh38_GM5</code></td><td>the prefix of the index files (they end in <code>.bt2</code>)</td></tr>
+    <tr><td><code>-1</code>, <code>-2</code></td><td>the read 1 and read 2 files</td></tr>
+    <tr><td><code>--rg-id</code>, <code>--rg</code></td><td>the read group's ID and its other tags</td></tr>
+  </table>
+  <p class="hint">If <code>echo $RGID</code> prints nothing, run the <code>RGID=</code> command of chapter 2 again first.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Align with Bowtie2</div>
+    <ol class="steps">
+      <li data-task="p3-bt2" data-auto="term:command line~bowtie2 line~TRIO-A_2-1.bt2.bam code=0">Align the reads with Bowtie2 and sort them into <code>TRIO-A_2-1.bt2.bam</code>. It takes about two minutes.</li>
+      <li data-task="p3-bt2idx" data-check="file:~/GM5_family/work/TRIO-A_2-1.bt2.bam.bai">Index the BAM file.</li>
+      <li data-task="p3-bt2log" data-auto="term:command line~cat TRIO-A_2-1.bowtie2.log code=0">Read Bowtie2's summary. <button class="do showme" type="button" data-term="cat TRIO-A_2-1.bowtie2.log">show me</button></li>
+    </ol>
+  </div>
+  <div class="q" data-q="p3-q10" data-label="Q3.10">
+    <div class="q-text">What overall alignment rate does Bowtie2 report? What percentage of pairs aligned concordantly exactly once?</div>
+    <div class="q-model"><p>Both are in the log: the last line gives the overall alignment rate, and the line <i>aligned concordantly exactly 1 time</i> gives the pairs. A pair aligns concordantly when both reads align, facing each other, at the distance Bowtie2 expects. Keep the second number in mind for Q3.12.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     4 · COMPARE THE ALIGNERS
+     ===================================================================== -->
+<section class="chapter" id="compare" data-num="4" data-title="Compare" data-bench="terminal" hidden>
+  <h1>Compare the two aligners</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">Q3.11 to Q3.14</span></div>
+  <p class="lede"><code>samtools flagstat</code> counts the reads by their FLAG. Run it on both BAM files:</p>
+  <pre class="code" data-run="term-run">samtools flagstat TRIO-A_2-1.bwa.bam
+samtools flagstat TRIO-A_2-1.bt2.bam</pre>
+  <div class="q" data-q="p3-q11" data-label="Q3.11">
+    <div class="q-text">For each aligner, what percentage of reads mapped, and what percentage are properly paired? How many supplementary alignments does each report?</div>
+    <div class="q-model"><p>The lines <i>mapped</i> and <i>properly paired</i> give the percentages. BWA-MEM reports supplementary alignments: parts of a read that align somewhere else (a split read). Bowtie2 does not split a read across two places, so it reports none.</p></div>
+  </div>
+  <p>Check the insert sizes that BWA-MEM found:</p>
+  <pre class="code" data-run="term">samtools stats TRIO-A_2-1.bwa.bam | grep 'insert size'</pre>
+  <div class="q" data-q="p3-q12" data-label="Q3.12">
+    <div class="q-text">Compare the percentages of properly paired reads of the two aligners. Why might Bowtie2 pair fewer reads properly? (Hint: look up Bowtie2's <code>-X</code> option with <code>bowtie2 --help</code>, and compare it with the insert size that samtools reports.)</div>
+    <div class="q-model"><p>Bowtie2 only calls a pair concordant if the fragment is at most 500 bases long (<code>-X 500</code> by default). Compare that with the average insert size and its standard deviation from <code>samtools stats</code>: when the average is not far below 500, a good part of the fragments are longer than 500 bases, and Bowtie2 does not count those pairs as properly paired. BWA-MEM estimates the insert-size distribution from the data instead. Going further, Part 1, raises the limit.</p></div>
+  </div>
+  <p>Now compare the mapping qualities. This command takes the MAPQ column (column 5) of every primary alignment and counts each value. <code>-F 0x904</code> leaves out unmapped reads and secondary and supplementary alignments:</p>
+  <pre class="code" data-run="term-run">samtools view -F 0x904 TRIO-A_2-1.bwa.bam | cut -f 5 | sort -n | uniq -c | sort -k1,1nr | head -3
+samtools view -F 0x904 TRIO-A_2-1.bt2.bam | cut -f 5 | sort -n | uniq -c | sort -k1,1nr | head -3</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Two aligners side by side</div>
+    <ol class="steps">
+      <li data-task="p3-flagstat" data-auto="term:command line~flagstat line~bt2.bam code=0">Run <code>samtools flagstat</code> on both files.</li>
+      <li data-task="p3-isize" data-auto="term:command line~samtools stats line~insert size code=0">Find the insert sizes with <code>samtools stats</code>. <button class="do showme" type="button" data-term="samtools stats TRIO-A_2-1.bwa.bam | grep 'insert size'">show me</button></li>
+      <li data-task="p3-mapq" data-auto="term:command line~cut -f 5 line~uniq -c code=0">Count the MAPQ values of each aligner.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p3-q13" data-label="Q3.13">
+    <div class="q-text">What is the most common MAPQ for each aligner? Can you compare a MAPQ of 42 from Bowtie2 with a MAPQ of 42 from BWA-MEM?</div>
+    <div class="q-model"><p>No. Each aligner has its own scale: the highest MAPQ of BWA-MEM is 60, and that of Bowtie2 is 42 (44 with <code>--local</code>), so the most common value of each is usually its highest. A filter such as <i>MAPQ of at least 50</i> would throw away almost every Bowtie2 read. Thresholds have to be chosen for the aligner that was used.</p></div>
+  </div>
+  <div class="q" data-q="p3-q14" data-label="Q3.14">
+    <div class="q-text">Which aligner would you use for this patient, and why?</div>
+    <div class="q-model"><p>Most people choose BWA-MEM here: it properly pairs more reads, it finds split (supplementary) alignments, which help to find structural variants, and it is the aligner that the GATK Best Practices assume. Bowtie2 is excellent too, but for this library it would need <code>-X</code> raised. Any reasoned answer is fine.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     5 · CRAM
+     ===================================================================== -->
+<section class="chapter" id="cram" data-num="5" data-title="CRAM" data-bench="terminal" hidden>
+  <h1>Convert to CRAM, and tidy up</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">Q3.15</span></div>
+  <p class="lede">CRAM stores only the differences between each read and the reference, so it is much smaller than BAM. Convert your BWA-MEM alignments:</p>
+  <pre class="code" data-run="term-run">samtools view -C -T ../reference/GRCh38_GM5.fa.gz -o TRIO-A_2-1.bwa.cram TRIO-A_2-1.bwa.bam
+ls -lh TRIO-A_2-1.bwa.bam TRIO-A_2-1.bwa.cram</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->CRAM</div>
+    <ol class="steps">
+      <li data-task="p3-cram" data-auto="term:command line~samtools view -C code=0">Convert the BAM file to CRAM.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p3-q15" data-label="Q3.15">
+    <div class="q-text">How big are the BAM and CRAM files? Why does CRAM need the reference genome, and what does that mean for archiving patient data?</div>
+    <div class="q-model"><p>The CRAM file is a fraction of the size of the BAM file. CRAM records each read as its differences from the reference, so exactly the same reference is needed to read it again. A laboratory that archives CRAM files must also keep (or be able to get back) the exact version of the reference, or the reads cannot be recovered.</p></div>
+  </div>
+
+  <h2 id="c-tidy">Tidy up</h2>
+  <p>The SAM file and the unsorted BAM file are no longer needed. Delete them, and keep <code>TRIO-A_2-1.bwa.bam</code> and its index for Practical 4 and <code>TRIO-A_2-1.bt2.bam</code> for Practical 5:</p>
+  <pre class="code" data-run="term-run">rm TRIO-A_2-1.bwa.sam TRIO-A_2-1.bwa.unsorted.bam
+ls -lh</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Tidy up</div>
+    <ol class="steps">
+      <li data-task="p3-rm" data-auto="term:command line~rm line~TRIO-A_2-1.bwa.sam code=0">Delete the SAM file and the unsorted BAM file.</li>
+    </ol>
+  </div>
+  <div class="callout info">
+    <div class="co-t"><!--ICON:info-->A first look in the genome browser</div>
+    <p>This page has a Genome browser tab. Show the BWA-MEM alignments there with <code>igv TRIO-A_2-1.bwa.bam --locus BMPR2</code>, zoom in until you see the reads, and click one of them. Practical 4 shows you round the genome browser properly.</p>
+  </div>
+  <h2 id="summary">Summary</h2>
+  <p>You have aligned the proband's reads with two aligners, made sorted and indexed BAM files with a read group and a full record of their making in the header, and seen why mapping rates and MAPQ values depend on the aligner and its settings. In <a href="practical-4.html">Practical 4</a> you refine <code>TRIO-A_2-1.bwa.bam</code> and check its coverage.</p>
+</section>
+
+<!-- =====================================================================
+     6 · GOING FURTHER
+     ===================================================================== -->
+<section class="chapter" id="further" data-num="6" data-title="Going further" data-bench="terminal" hidden>
+  <h1>Going further</h1>
+  <div class="meta-row"><span class="pill ext">Extension</span><span class="pill time">About 20 minutes</span></div>
+  <div class="optional">
+    <h2 id="g-x">Part 1: Bowtie2 with a larger fragment limit</h2>
+    <p>Run Bowtie2 again with <code>-X 1000</code> and a new output name, then compare <code>samtools flagstat</code> with your first Bowtie2 run:</p>
+    <pre class="code" data-run="term-run">bowtie2 -p 2 -X 1000 -x ../reference/GRCh38_GM5 -1 TRIO-A_2-1_R1.trim.paired.fastq.gz -2 TRIO-A_2-1_R2.trim.paired.fastq.gz --rg-id $RGID --rg SM:TRIO-A_2-1 --rg LB:TRIO-A_2-1_lib1 --rg PL:ILLUMINA --rg PU:$RGID 2> TRIO-A_2-1.bowtie2_X1000.log | samtools sort -o TRIO-A_2-1.bt2_X1000.bam -
+samtools flagstat TRIO-A_2-1.bt2_X1000.bam</pre>
+
+    <h2 id="g-lanes">Part 2: more than one lane</h2>
+    <p>Our proband was sequenced on a single lane. If the sample had been sequenced on two lanes, how would you align and combine the data? (Hint: think about read groups and <code>samtools merge</code>.)</p>
+
+    <h2 id="g-stats">Part 3: explore samtools stats</h2>
+    <p>Save the statistics of the BWA-MEM alignments and look at the SN (summary numbers) section:</p>
+    <pre class="code" data-run="term-run">samtools stats TRIO-A_2-1.bwa.bam > TRIO-A_2-1.bwa.stats
+grep '^SN' TRIO-A_2-1.bwa.stats | cut -f 2-</pre>
+    <p>What is the error rate, and how is it calculated? (<code>man samtools-stats</code> on a Linux computer, or the samtools documentation at <a href="https://www.htslib.org/doc/samtools-stats.html" target="_blank" rel="noopener">htslib.org</a>, explains each line.)</p>
+    <div class="activity">
+      <div class="act-t"><!--ICON:terminal-->Optional</div>
+      <ol class="steps">
+        <li data-task="p3-g1" data-auto="term:command line~-X 1000 code=0">Align with a larger fragment limit.</li>
+        <li data-task="p3-g3" data-auto="term:command line~bwa.stats code=0">Save and read the statistics of the alignments.</li>
+      </ol>
+    </div>
+    <div class="q" data-q="p3-g2" data-label="Q3.16">
+      <div class="q-text">How would you align and combine the reads of a sample sequenced on two lanes?</div>
+      <div class="q-model"><p>Align each lane's reads separately, each with its own read group (a different ID and PU for each lane, the same SM and LB), then combine the BAM files with <code>samtools merge</code>. The read groups keep track of which lane each read came from, so that later steps can treat the lanes separately where they need to (duplicate marking works within each library, across the lanes).</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     ★ · COMMANDS
+     ===================================================================== -->
+<section class="chapter" id="commands" data-num="★" data-title="Commands" data-bench="terminal" hidden>
+  <h1>The commands of this practical</h1>
+  <p class="lede">The main commands above, in one place.</p>
+  <table class="table">
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>samtools faidx REF.fa.gz chr:start-end</code></td><td>Extract a piece of the reference</td></tr>
+    <tr><td><code>bwa index REF.fa</code></td><td>Build the BWA index of a reference</td></tr>
+    <tr><td><code>samtools faidx REF.fa</code>, <code>samtools dict REF.fa -o REF.dict</code></td><td>Index a FASTA file; make its sequence dictionary</td></tr>
+    <tr><td><code>bwa mem -t 2 -R "@RG\tID:…" REF R1 R2 &gt; out.sam</code></td><td>Align paired reads with a read group</td></tr>
+    <tr><td><code>samtools view -b -o out.bam in.sam</code></td><td>Convert SAM to BAM</td></tr>
+    <tr><td><code>samtools sort -o sorted.bam in.bam</code>, <code>samtools index sorted.bam</code></td><td>Sort by position; index</td></tr>
+    <tr><td><code>samtools view -H in.bam</code></td><td>Show the header</td></tr>
+    <tr><td><code>samtools flags 83</code></td><td>What a FLAG means</td></tr>
+    <tr><td><code>bowtie2 -x PREFIX -1 R1 -2 R2 2&gt; log | samtools sort -o out.bam -</code></td><td>Align with Bowtie2 and sort, through a pipe</td></tr>
+    <tr><td><code>samtools flagstat in.bam</code></td><td>Count reads by their FLAG</td></tr>
+    <tr><td><code>samtools stats in.bam</code></td><td>Statistics of the alignments, including the insert size</td></tr>
+    <tr><td><code>samtools view -C -T REF -o out.cram in.bam</code></td><td>Convert BAM to CRAM</td></tr>
+    <tr><td><code>VAR=$(command)</code>, <code>echo $VAR</code></td><td>Keep what a command prints in a shell variable</td></tr>
+  </table>
+</section>

@@ -1,0 +1,18 @@
+/* =====================================================================
+   Settings of the GM5 Practicals 2-7 site.
+   ===================================================================== */
+window.MG_CONFIG = {
+  /* the prefix of what the pages keep in the browser (files, answers, settings): all the pages of this site share
+     their files; sites on the same web address (github.io) must each have their own */
+  storePrefix: 'gm5p27',
+  hostname: 'gm5',
+  biowasmBase: 'assets/vendor/biowasm',
+  threadsBase: 'assets/vendor/genomics-wasm/',
+  /* Python and R for the notebooks and for snakemake (loaded from these addresses when first used) */
+  pyodideBase: 'https://cdn.jsdelivr.net/pyodide/v0.29.5/full/',
+  pythonPreload: [],
+  webrBase: 'https://webr.r-wasm.org/v0.6.0/',
+  rRepos: ['https://repo.r-wasm.org', 'https://cran.r-universe.dev'],
+  zipName: 'GM5_family-files',
+  storageWarnMB: 2500
+};

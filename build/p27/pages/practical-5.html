@@ -1,0 +1,313 @@
+<!-- =====================================================================
+     0 · INTRODUCTION
+     ===================================================================== -->
+<section class="chapter" id="intro" data-num="0" data-title="Introduction" data-bench="terminal">
+  <h1>Variant calling and filtering</h1>
+  <div class="meta-row"><span class="pill time">About an hour</span><span class="pill">On the course: Tuesday 17:00</span></div>
+  <p class="lede">You call the proband's SNVs and small indels from the BAM file of Practical 4, make a gVCF for the trio analysis of Practical 7, compare two call sets, filter the calls and check the result with <code>bcftools stats</code> and the genome browser.</p>
+  <p>On the course VM the calls came from GATK HaplotypeCaller, and bcftools gave a second call set to compare with. GATK is not on this site, so bcftools does the whole job here: <code>bcftools mpileup</code> makes the gVCF, <code>bcftools call</code> genotypes it, and <code>bcftools filter</code> labels the doubtful calls, as GATK's hard filters did. The second call set comes from the Bowtie2 alignments of Practical 3, so the comparison is between two aligners rather than two callers.</p>
+
+  <h2 id="learn">What you will learn</h2>
+  <ol>
+    <li>Make a gVCF and genotype it</li>
+    <li>Read a VCF record, including its genotype fields</li>
+    <li>Normalise variants and compare two call sets with bcftools</li>
+    <li>Filter calls, and judge a call set by its transition/transversion ratio</li>
+    <li>Inspect called and filtered variants in the genome browser</li>
+  </ol>
+
+  <h2 id="before">Before you start</h2>
+  <p>This practical starts from <code>TRIO-A_2-1.dedup.bam</code> of <a href="practical-4.html">Practical 4</a>, and uses <code>TRIO-A_2-1.bt2.bam</code> of <a href="practical-3.html">Practical 3</a> for the comparison in chapter 2.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:check-->Ready to start</div>
+    <ol class="steps">
+      <li data-task="p5-in1" data-check="file:~/GM5_family/work/TRIO-A_2-1.dedup.bam.bai"><code>TRIO-A_2-1.dedup.bam</code> and its index are in <code>~/GM5_family/work</code>.</li>
+      <li data-task="p5-in2" data-check="file:~/GM5_family/work/TRIO-A_2-1.bt2.bam"><code>TRIO-A_2-1.bt2.bam</code> is there too.</li>
+    </ol>
+  </div>
+  <details class="catchup">
+    <summary>If you have not done Practicals 2 to 4</summary>
+    <p>These commands make both BAM files from the proband's reads: trimming, BWA-MEM with the read group, duplicate marking, and the Bowtie2 alignments. They take about five minutes. The proband's reads must be in <code>~/GM5_family/data/proband</code>: if they are not, add them on the <a href="index.html#reads">start page</a>.</p>
+    <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work
+cd ~/GM5_family/work
+fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
+RGID=$(zcat TRIO-A_2-1_R1.trim.paired.fastq.gz | head -1 | cut -d: -f1,2 | tr -d @ | tr : .)
+bwa mem -t 2 -R "@RG\tID:$RGID\tSM:TRIO-A_2-1\tLB:TRIO-A_2-1_lib1\tPL:ILLUMINA\tPU:$RGID" ../reference/GRCh38_GM5.fa.gz TRIO-A_2-1_R1.trim.paired.fastq.gz TRIO-A_2-1_R2.trim.paired.fastq.gz | samtools sort -o TRIO-A_2-1.bwa.bam -
+samtools index TRIO-A_2-1.bwa.bam
+samtools collate -O TRIO-A_2-1.bwa.bam | samtools fixmate -m - - | samtools sort - | samtools markdup - TRIO-A_2-1.dedup.bam
+samtools index TRIO-A_2-1.dedup.bam
+bowtie2 -p 2 -x ../reference/GRCh38_GM5 -1 TRIO-A_2-1_R1.trim.paired.fastq.gz -2 TRIO-A_2-1_R2.trim.paired.fastq.gz --rg-id $RGID --rg SM:TRIO-A_2-1 --rg LB:TRIO-A_2-1_lib1 --rg PL:ILLUMINA --rg PU:$RGID 2> TRIO-A_2-1.bowtie2.log | samtools sort -o TRIO-A_2-1.bt2.bam -
+samtools index TRIO-A_2-1.bt2.bam</pre>
+  </details>
+  <div class="callout info">
+    <div class="co-t"><!--ICON:info-->The same reference as the alignments</div>
+    <p>If you start from a BAM file made by someone else, make sure you use exactly the reference genome they aligned to: the same sequences, with the same names and lengths. Every command here uses <code>../reference/GRCh38_GM5.fa.gz</code>, the reference of Practical 3.</p>
+  </div>
+  <p>Run every command from inside <code>~/GM5_family/work</code>. The questions are numbered Q5.1 to Q5.11.</p>
+  <div class="name-field"><label for="studentName"><b>Your name</b> (if you want it on your downloaded answers):</label> <input id="studentName" type="text" data-student-name autocomplete="name"></div>
+</section>
+
+<!-- =====================================================================
+     1 · CALL VARIANTS
+     ===================================================================== -->
+<section class="chapter" id="call" data-num="1" data-title="Call variants" data-bench="terminal" hidden>
+  <h1>Call the proband's variants</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q5.1 to Q5.3</span></div>
+  <p class="lede"><code>bcftools mpileup</code> summarises the reads at each position of the regions as genotype likelihoods: how likely the reads are if the person is homozygous for the reference, heterozygous, or homozygous for another allele. <code>bcftools call</code> then picks the most likely genotype.</p>
+  <p>With <code>-g</code>, mpileup writes a <b>gVCF</b>: besides the possible variant sites, it records the evidence at every other position of the regions, with runs of similar positions grouped into blocks. That matters when samples are combined, as in Practical 7: it tells apart <i>this person matches the reference here</i> and <i>we have no reads for this person here</i>.</p>
+  <pre class="code" data-run="term-run">cd ~/GM5_family/work
+bcftools mpileup -g 10 -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed TRIO-A_2-1.dedup.bam -Oz -o TRIO-A_2-1.g.vcf.gz
+bcftools index -t TRIO-A_2-1.g.vcf.gz</pre>
+  <table class="table">
+    <tr><th>Option</th><th>Meaning</th></tr>
+    <tr><td><code>-g 10</code></td><td>write a gVCF, starting a new block where the depth crosses 10</td></tr>
+    <tr><td><code>-a AD,DP</code></td><td>record each allele's depth (AD) and the total depth (DP) for the sample</td></tr>
+    <tr><td><code>-f</code></td><td>the reference genome</td></tr>
+    <tr><td><code>-R</code></td><td>only look at these regions (our six)</td></tr>
+    <tr><td><code>-Oz -o</code></td><td>write a compressed VCF to this file; <code>.g.vcf.gz</code> is the usual ending of a gVCF</td></tr>
+  </table>
+  <p>It takes about 40 seconds. Look at the first records after the header, and count the records:</p>
+  <pre class="code" data-run="term-run">zcat TRIO-A_2-1.g.vcf.gz | grep -v '^#' | head -3
+bcftools view -H TRIO-A_2-1.g.vcf.gz | wc -l</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->The gVCF</div>
+    <ol class="steps">
+      <li data-task="p5-gvcf" data-auto="term:command line~mpileup -g line~TRIO-A_2-1.g.vcf.gz code=0">Make <code>TRIO-A_2-1.g.vcf.gz</code>.</li>
+      <li data-task="p5-gvcf-idx" data-check="file:~/GM5_family/work/TRIO-A_2-1.g.vcf.gz.tbi">Index it with <code>bcftools index -t</code>.</li>
+      <li data-task="p5-gvcf-look" data-auto="term:command line~TRIO-A_2-1.g.vcf.gz line~wc -l code=0">Count its records.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p5-q1" data-label="Q5.1">
+    <div class="q-text">Many records have <code>&lt;*&gt;</code> as the ALT allele and an <code>END=</code> tag. What does a record like this mean? How many records are in the gVCF?</div>
+    <div class="q-model"><p><code>&lt;*&gt;</code> stands for <i>any allele other than the reference</i>, and a record with <code>END=</code> covers every position from POS to END: it is a block of positions where the reads support the reference, with the smallest depth in the block in <code>MinDP</code>. (GATK writes <code>&lt;NON_REF&gt;</code> for the same thing.) Records without <code>END</code> are single positions, such as possible variant sites, which list the other alleles seen before the <code>&lt;*&gt;</code>. <code>wc -l</code> gives the number of records.</p></div>
+  </div>
+
+  <h2 id="c-genotype">1.1 Genotype the gVCF</h2>
+  <p>A gVCF is a file in between. <code>bcftools call</code> turns it into an ordinary VCF that lists only the variant sites. In Practical 7 you do the same for the whole family at once.</p>
+  <pre class="code" data-run="term-run">bcftools call -mv -f GQ -Oz -o TRIO-A_2-1.vcf.gz TRIO-A_2-1.g.vcf.gz
+zcat TRIO-A_2-1.vcf.gz | head -1
+bcftools view -H TRIO-A_2-1.vcf.gz | wc -l
+bcftools view -H -v snps TRIO-A_2-1.vcf.gz | wc -l
+bcftools view -H -v indels TRIO-A_2-1.vcf.gz | wc -l</pre>
+  <table class="table">
+    <tr><th>Option</th><th>Meaning</th></tr>
+    <tr><td><code>-m</code></td><td>use the multiallelic caller, which can call more than one ALT allele at a site</td></tr>
+    <tr><td><code>-v</code></td><td>write variant sites only</td></tr>
+    <tr><td><code>-f GQ</code></td><td>add the genotype quality (GQ) to each sample</td></tr>
+  </table>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->The variants</div>
+    <ol class="steps">
+      <li data-task="p5-call" data-auto="term:command line~bcftools call line~TRIO-A_2-1.vcf.gz code=0">Genotype the gVCF into <code>TRIO-A_2-1.vcf.gz</code>.</li>
+      <li data-task="p5-count" data-auto="term:command line~-v indels code=0">Count the variants, the SNVs and the indels.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p5-q2" data-label="Q5.2">
+    <div class="q-text">What is the first line of the VCF? How many variant records are there, and how many contain SNVs and how many indels? Do the SNV and indel counts add up to the total? Why might they not?</div>
+    <div class="q-model"><p>The first line, <code>##fileformat=VCFv4.2</code>, gives the version of the format. If the two counts add up to more than the total, some records are counted twice: a site where the person has an SNV on one chromosome and an indel on the other is one record with two ALT alleles, an SNV and an indel, so <code>-v snps</code> and <code>-v indels</code> both select it.</p></div>
+  </div>
+  <p><code>bcftools query</code> prints the fields you ask for. Show the position, alleles and quality, and the genotype fields, of the first few variants:</p>
+  <pre class="code" data-run="term">bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t%QUAL\t[%GT\t%AD\t%DP\t%GQ]\n' TRIO-A_2-1.vcf.gz | head</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Genotype fields</div>
+    <ol class="steps">
+      <li data-task="p5-query" data-auto="term:command line~bcftools query line~%GQ code=0">Print the genotype fields of the first variants. <button class="do showme" type="button" data-term="bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t%QUAL\t[%GT\t%AD\t%DP\t%GQ]\n' TRIO-A_2-1.vcf.gz | head">show me</button></li>
+    </ol>
+  </div>
+  <div class="q" data-q="p5-q3" data-label="Q5.3">
+    <div class="q-text">What do GT, AD, DP and GQ mean? For a heterozygous variant in your list, does the allele depth (AD) look like what you would expect?</div>
+    <div class="q-model"><p>GT is the genotype (<code>0/1</code> heterozygous, <code>1/1</code> homozygous for the ALT allele). AD gives the depth of each allele, reference first. DP is the total depth at the site. GQ is the genotype quality, the confidence that the genotype is right, on the Phred scale (bcftools caps it at 127). In a heterozygous person about half of the reads should carry each allele, so the two AD numbers should be similar; a very uneven split can mean a mosaic variant, a contaminated sample or an artefact.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     2 · COMPARE TWO CALL SETS
+     ===================================================================== -->
+<section class="chapter" id="compare" data-num="2" data-title="Compare" data-bench="terminal" hidden>
+  <h1>Compare with a second call set</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q5.4 to Q5.6</span></div>
+  <p class="lede">Every step of an analysis can change the calls. On the VM you compared two variant callers on the same alignments; here you compare the calls from the two aligners of Practical 3, with the same caller.</p>
+  <p>First mark the duplicates in the Bowtie2 alignments. This is the one-line version of the four steps of Practical 4: pipes pass each step's output to the next without files in between. Then call the variants. This time <code>bcftools mpileup</code> goes straight into <code>bcftools call</code> through a pipe, without a gVCF, because we do not need one:</p>
+  <pre class="code" data-run="term-run">samtools collate -O TRIO-A_2-1.bt2.bam | samtools fixmate -m - - | samtools sort - | samtools markdup - TRIO-A_2-1.bt2.dedup.bam
+samtools index TRIO-A_2-1.bt2.dedup.bam
+bcftools mpileup -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed TRIO-A_2-1.bt2.dedup.bam | bcftools call -mv -f GQ -Oz -o TRIO-A_2-1.bt2.vcf.gz
+bcftools view -H TRIO-A_2-1.bt2.vcf.gz | wc -l</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->The Bowtie2 call set</div>
+    <ol class="steps">
+      <li data-task="p5-bt2dup" data-auto="term:command line~markdup line~TRIO-A_2-1.bt2.dedup.bam code=0">Mark the duplicates of the Bowtie2 alignments. It takes about 40 seconds.</li>
+      <li data-task="p5-bt2call" data-auto="term:command line~bcftools call line~TRIO-A_2-1.bt2.vcf.gz code=0">Call the variants into <code>TRIO-A_2-1.bt2.vcf.gz</code>. It takes about 40 seconds.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p5-q4" data-label="Q5.4">
+    <div class="q-text">How many variant records come from the Bowtie2 alignments? If the number differs from the BWA-MEM call set, what might explain it? (Hint: Q3.12, and look up <code>-A</code> in <code>bcftools mpileup --help</code>.)</div>
+    <div class="q-model"><p>By default, mpileup leaves out the reads of pairs that are not properly paired (<code>-A</code> keeps them). Bowtie2 marked fewer pairs as properly paired, because of its 500-base limit on the fragment length, so less evidence reaches the caller. The aligners also place some reads differently, especially around indels and in repeats. Any of these can change the calls.</p></div>
+  </div>
+
+  <h2 id="c-norm">2.1 Normalise before you compare</h2>
+  <p>The same indel can be written in more than one way. For example, deleting one CA from the sequence CACACA can be written at any of three positions. <code>bcftools norm</code> left-aligns indels against the reference and, with <code>-m -any</code>, splits records with several ALT alleles into one record for each allele, so that identical variants are written identically:</p>
+  <pre class="code" data-run="term-run">bcftools norm -f ../reference/GRCh38_GM5.fa.gz -m -any TRIO-A_2-1.vcf.gz -Oz -o TRIO-A_2-1.norm.vcf.gz
+bcftools norm -f ../reference/GRCh38_GM5.fa.gz -m -any TRIO-A_2-1.bt2.vcf.gz -Oz -o TRIO-A_2-1.bt2.norm.vcf.gz
+bcftools index -t TRIO-A_2-1.norm.vcf.gz
+bcftools index -t TRIO-A_2-1.bt2.norm.vcf.gz</pre>
+  <div class="q" data-q="p5-q5" data-label="Q5.5">
+    <div class="q-text"><code>bcftools norm</code> prints a summary line for each file. How many records were split and how many realigned in each? Why must you normalise before comparing two call sets?</div>
+    <div class="q-model"><p>The line <i>Lines total/split/realigned/skipped</i> gives the numbers. Two call sets can describe the same indel at different positions, or one as part of a record with two ALT alleles; compared as they are, the same variant would count as two different ones. After normalising, the same variant is written the same way in both.</p></div>
+  </div>
+  <p><code>bcftools isec</code> compares two indexed VCF files. It writes the records found only in the first, only in the second, and in both, into a new folder:</p>
+  <pre class="code" data-run="term-run">bcftools isec -p bwa_vs_bt2 TRIO-A_2-1.norm.vcf.gz TRIO-A_2-1.bt2.norm.vcf.gz
+cat bwa_vs_bt2/README.txt
+grep -vc '^#' bwa_vs_bt2/0000.vcf bwa_vs_bt2/0001.vcf bwa_vs_bt2/0002.vcf</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Normalise and compare</div>
+    <ol class="steps">
+      <li data-task="p5-norm" data-auto="term:command line~bcftools norm line~bt2.norm.vcf.gz code=0">Normalise both call sets.</li>
+      <li data-task="p5-normidx" data-check="file:~/GM5_family/work/TRIO-A_2-1.bt2.norm.vcf.gz.tbi">Index both normalised files.</li>
+      <li data-task="p5-isec" data-auto="term:command line~bcftools isec code=0">Compare them with <code>bcftools isec</code>.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p5-q6" data-label="Q5.6">
+    <div class="q-text">How many variants do the two call sets share, and how many are found only in one of them? Use <code>bcftools view -H -v indels bwa_vs_bt2/0001.vcf | wc -l</code> (and the same for <code>0000.vcf</code>) to find out what kind of variant the private calls are.</div>
+    <div class="q-model"><p><code>0002.vcf</code> holds the shared records, <code>0000.vcf</code> those found only with BWA-MEM and <code>0001.vcf</code> those found only with Bowtie2. Compare the number of indels among the private calls with their share of all calls: indels are harder to align and to call than SNVs, so the two pipelines disagree about them more often. Where two pipelines disagree, look at the reads before you trust either.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     3 · FILTER
+     ===================================================================== -->
+<section class="chapter" id="filter" data-num="3" data-title="Filter" data-bench="terminal" hidden>
+  <h1>Filter the calls</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q5.7 and Q5.8</span></div>
+  <p class="lede">Every caller makes some false calls. With many samples you can train a model to recognise them; with one sample, we use thresholds on the annotations of each call. On the VM these were GATK's recommended hard filters. Here <code>bcftools filter</code> applies similar ones to the bcftools annotations.</p>
+  <table class="table">
+    <tr><th>Filter name</th><th>A call fails when</th><th>What it measures</th></tr>
+    <tr><td><code>QUAL30</code></td><td><code>QUAL&lt;30</code></td><td>the variant quality: the confidence that there is a variant here at all</td></tr>
+    <tr><td><code>DP10</code></td><td><code>INFO/DP&lt;10</code></td><td>the number of reads at the site</td></tr>
+    <tr><td><code>MQ40</code></td><td><code>INFO/MQ&lt;40</code></td><td>the mean mapping quality of the reads at the site</td></tr>
+    <tr><td><code>StrandBias</code></td><td>an SNV whose alternative allele is in at least 4 reads, all on one strand</td><td><code>DP4</code> counts the reads: reference forward, reference reverse, alternative forward, alternative reverse</td></tr>
+  </table>
+  <p><code>-s NAME</code> writes the name in the FILTER column of the records that fail, instead of removing them, and <code>-m+</code> adds a name to those already there. The four filters run one after another through pipes (<code>-Ou</code> passes uncompressed data between them, which is faster), and the last writes the file:</p>
+  <pre class="code" data-run="term-run">bcftools filter -s QUAL30 -e 'QUAL&lt;30' TRIO-A_2-1.vcf.gz -Ou \
+  | bcftools filter -m+ -s DP10 -e 'INFO/DP&lt;10' -Ou - \
+  | bcftools filter -m+ -s MQ40 -e 'INFO/MQ&lt;40' -Ou - \
+  | bcftools filter -m+ -s StrandBias -e 'TYPE="snp" &amp;&amp; DP4[2]+DP4[3]&gt;=4 &amp;&amp; (DP4[2]=0 || DP4[3]=0)' -Oz -o TRIO-A_2-1.filtered.vcf.gz -
+bcftools index -t TRIO-A_2-1.filtered.vcf.gz</pre>
+  <p class="hint">In the expressions, <code>&amp;&amp;</code> means <i>and</i>, <code>||</code> means <i>or</i>, and <code>DP4[2]</code> is the third number of DP4 (bcftools counts from 0).</p>
+  <p>The records that fail keep their place in the file, with the names of the filters they failed in the FILTER column instead of PASS. Count them:</p>
+  <pre class="code" data-run="term-run">bcftools view -H -f PASS TRIO-A_2-1.filtered.vcf.gz | wc -l
+bcftools query -i 'FILTER!="PASS"' -f '%FILTER\n' TRIO-A_2-1.filtered.vcf.gz | sort | uniq -c</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Filter</div>
+    <ol class="steps">
+      <li data-task="p5-filter" data-auto="term:command line~StrandBias line~TRIO-A_2-1.filtered.vcf.gz code=0">Label the doubtful calls in <code>TRIO-A_2-1.filtered.vcf.gz</code>.</li>
+      <li data-task="p5-filteridx" data-check="file:~/GM5_family/work/TRIO-A_2-1.filtered.vcf.gz.tbi">Index it.</li>
+      <li data-task="p5-pass" data-auto="term:command line~FILTER!= line~uniq -c code=0">Count the calls that pass and those that fail each filter.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p5-q7" data-label="Q5.7">
+    <div class="q-text">How many variants pass the filters? How many were filtered out, and which filter labelled the most?</div>
+    <div class="q-model"><p>The first command counts the PASS records. The second lists each combination of filter names with its count: a record can fail more than one filter, and then its names are joined by semicolons. To count the records that fail one filter, whatever else they fail, use <code>bcftools view -H -i 'FILTER~"MQ40"' TRIO-A_2-1.filtered.vcf.gz | wc -l</code>.</p></div>
+  </div>
+  <p>The <b>transition/transversion ratio</b> (Ts/Tv) is a quick check of a call set. Transitions (A↔G, C↔T) are about twice as common as transversions in human DNA, so true SNVs give a ratio of about 2.0 to 2.1 across a genome, while random errors give about 0.5. Compare the passing and the failing SNVs:</p>
+  <pre class="code" data-run="term-run">bcftools stats -f PASS TRIO-A_2-1.filtered.vcf.gz > TRIO-A_2-1.pass.stats
+grep '^TSTV' TRIO-A_2-1.pass.stats
+bcftools view -i 'FILTER!="PASS"' TRIO-A_2-1.filtered.vcf.gz | bcftools stats - | grep '^TSTV'</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Ts/Tv</div>
+    <ol class="steps">
+      <li data-task="p5-tstv" data-auto="term:command line~TSTV code=0">Find the Ts/Tv ratio of the passing and of the failing SNVs.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p5-q8" data-label="Q5.8">
+    <div class="q-text">What is the Ts/Tv ratio (the fifth column of the TSTV line) for the passing SNVs and for the filtered ones? What does this suggest about the filtered variants?</div>
+    <div class="q-model"><p>A ratio near 2 looks like real variation; the closer a set comes to 0.5, the more of it is likely to be error. If the filtered SNVs have a clearly lower ratio than the passing ones, the filters are removing more errors than real variants. With only a few hundred filtered SNVs the ratio is rough, and the regions are too small to expect exactly the genome-wide value.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     4 · LOOK AT THE VARIANTS
+     ===================================================================== -->
+<section class="chapter" id="look" data-num="4" data-title="Genome browser" data-bench="igv" hidden>
+  <h1>Look at variants in the genome browser</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">Q5.9 to Q5.11</span></div>
+  <p class="lede">Load the reads and the filtered variants into the genome browser. Filtered variants are drawn paler than passing ones in the VCF track. Click a variant to see its annotations, and a read to see its details.</p>
+  <pre class="code" data-run="term">igv TRIO-A_2-1.dedup.bam TRIO-A_2-1.filtered.vcf.gz</pre>
+  <p>List the variants that failed the MQ40 filter, with their mean mapping quality:</p>
+  <pre class="code" data-run="term">bcftools query -i 'FILTER~"MQ40"' -f '%CHROM:%POS\t%REF\t%ALT\t%QUAL\t%INFO/MQ\n' TRIO-A_2-1.filtered.vcf.gz</pre>
+  <div class="activity">
+    <div class="act-t"><!--ICON:genome-->Variants and reads</div>
+    <ol class="steps">
+      <li data-task="p5-igv" data-auto="term:command line~igv line~filtered.vcf.gz code=0">Load the BAM file and the filtered VCF file into the genome browser.</li>
+      <li data-task="p5-mqlist" data-auto="term:command line~FILTER~ line~MQ40 code=0">List the variants that failed MQ40.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="p5-q9" data-label="Q5.9">
+    <div class="q-text">Choose one of the MQ40 variants with a high QUAL and go to it (type its position in the box of the genome browser). Click some of the reads that carry the alternative allele: what are their mapping qualities? Why might a caller be wrong here?</div>
+    <div class="q-model"><p>Reads with a low MAPQ could belong to another, similar part of the genome: a repeat, a paralogous gene or a pseudogene. If they do, the "variant" is a difference between the two copies, not a difference between the patient and the reference, and the caller cannot tell the two apart. A high QUAL does not help: it measures how sure the caller is that the reads disagree with the reference, not whether the reads are in the right place.</p></div>
+  </div>
+  <p>Now list the variants that failed the strand-bias filter, with their DP4 counts:</p>
+  <pre class="code" data-run="term">bcftools query -i 'FILTER~"StrandBias"' -f '%CHROM:%POS\t%REF\t%ALT\t%QUAL\t%INFO/DP4\n' TRIO-A_2-1.filtered.vcf.gz</pre>
+  <div class="q" data-q="p5-q10" data-label="Q5.10">
+    <div class="q-text">Go to one of them. Open the gear of the reads track and, under <i>Color by</i>, choose <i>read strand</i>. Which strand carries the alternative allele? Look at the reference sequence next to the variant (zoom in until you see the bases): is there anything unusual about it?</div>
+    <div class="q-model"><p>All the alternative alleles are on reads of one strand, while the reference allele is on both. A real heterozygous variant should be seen on both strands, because a fragment is equally likely to be read from either end. Errors that appear on one strand only often sit next to runs of one base or other low-complexity sequence, where the sequencing chemistry or the alignment goes wrong in one direction.</p></div>
+  </div>
+  <div class="q" data-q="p5-q11" data-label="Q5.11">
+    <div class="q-text">Pick a passing variant and a filtered variant of your own from <code>TRIO-A_2-1.filtered.vcf.gz</code> and compare them in the genome browser. Write down one position and what you saw.</div>
+    <div class="q-model"><p>Any well-observed comparison is a good answer: for example, a passing heterozygous SNV seen in about half of the reads on both strands, with high MAPQ, against a filtered one seen in a few reads, on one strand, or in reads with a low MAPQ.</p></div>
+  </div>
+  <h2 id="summary">Summary</h2>
+  <p>You have called the proband's variants, compared the calls from two aligners after normalising them, filtered the calls and checked the result. Keep two files: <code>TRIO-A_2-1.filtered.vcf.gz</code>, which you annotate with Ensembl VEP in <a href="practical-6.html">Practical 6</a>, and <code>TRIO-A_2-1.g.vcf.gz</code>, which is combined with the parents' gVCFs for the trio analysis of <a href="practical-7.html">Practical 7</a>.</p>
+  <p>Even in only 1.6 Mb of one person's genome there are far too many variants to look at one by one. Annotation and the parents' data will cut them down.</p>
+</section>
+
+<!-- =====================================================================
+     5 · GOING FURTHER
+     ===================================================================== -->
+<section class="chapter" id="further" data-num="5" data-title="Going further" data-bench="terminal" hidden>
+  <h1>Going further</h1>
+  <div class="meta-row"><span class="pill ext">Extension</span><span class="pill time">About 20 minutes</span></div>
+  <div class="optional">
+    <h2 id="g-agree">Part 1: do the passing calls agree better?</h2>
+    <p>Filter the Bowtie2 call set in the same way, keep only the passing records of both, and compare them again:</p>
+    <pre class="code" data-run="term-run">bcftools filter -s LowQual -e 'QUAL&lt;30 || INFO/DP&lt;10 || INFO/MQ&lt;40' TRIO-A_2-1.bt2.norm.vcf.gz -Ou | bcftools view -f PASS -Oz -o TRIO-A_2-1.bt2.pass.vcf.gz
+bcftools filter -s LowQual -e 'QUAL&lt;30 || INFO/DP&lt;10 || INFO/MQ&lt;40' TRIO-A_2-1.norm.vcf.gz -Ou | bcftools view -f PASS -Oz -o TRIO-A_2-1.pass.vcf.gz
+bcftools index -t TRIO-A_2-1.pass.vcf.gz
+bcftools index -t TRIO-A_2-1.bt2.pass.vcf.gz
+bcftools isec -p bwa_vs_bt2_pass TRIO-A_2-1.pass.vcf.gz TRIO-A_2-1.bt2.pass.vcf.gz
+grep -vc '^#' bwa_vs_bt2_pass/0000.vcf bwa_vs_bt2_pass/0001.vcf bwa_vs_bt2_pass/0002.vcf</pre>
+    <p>Do the two call sets agree better once the doubtful calls are left out? If they do not, look at which filter removed the Bowtie2 calls, and think back to Q3.13: is a threshold on the mapping quality fair to both aligners?</p>
+
+    <h2 id="g-uncertain">Part 2: where is the proband's genome uncertain?</h2>
+    <p>The gVCF records the smallest depth of each block of reference positions in <code>MinDP</code>. Count the positions in blocks where the depth falls below 10, where we cannot be sure that the proband matches the reference. (<code>%END</code> is the last position of a record.)</p>
+    <pre class="code" data-run="term">bcftools query -i 'INFO/MinDP&lt;10' -f '%CHROM\t%POS\t%END\n' TRIO-A_2-1.g.vcf.gz | awk '{n += $3 - $2 + 1} END {print n}'</pre>
+    <p>How does the number compare with the size of the six regions (1.59 Mb)? Where would you expect these positions to be? (Hint: Practical 4, Q4.8.)</p>
+    <div class="activity">
+      <div class="act-t"><!--ICON:terminal-->Optional</div>
+      <ol class="steps">
+        <li data-task="p5-g1" data-auto="term:command line~bwa_vs_bt2_pass code=0">Compare the passing calls of the two call sets.</li>
+        <li data-task="p5-g2" data-auto="term:command line~MinDP code=0">Count the low-depth positions of the gVCF.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     ★ · COMMANDS
+     ===================================================================== -->
+<section class="chapter" id="commands" data-num="★" data-title="Commands" data-bench="terminal" hidden>
+  <h1>The commands of this practical</h1>
+  <p class="lede">The main commands above, in one place.</p>
+  <table class="table">
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>bcftools mpileup -g 10 -a AD,DP -f REF -R REGIONS in.bam -Oz -o out.g.vcf.gz</code></td><td>Make a gVCF</td></tr>
+    <tr><td><code>bcftools call -mv -f GQ -Oz -o out.vcf.gz in.g.vcf.gz</code></td><td>Genotype a gVCF, keeping the variant sites</td></tr>
+    <tr><td><code>bcftools mpileup … | bcftools call -mv …</code></td><td>Call variants without a gVCF</td></tr>
+    <tr><td><code>bcftools index -t FILE.vcf.gz</code></td><td>Index a compressed VCF file</td></tr>
+    <tr><td><code>bcftools view -H -v snps FILE</code></td><td>The records with SNVs, without the header</td></tr>
+    <tr><td><code>bcftools query -f '%CHROM\t%POS[\t%GT]\n' FILE</code></td><td>Print chosen fields</td></tr>
+    <tr><td><code>bcftools norm -f REF -m -any</code></td><td>Left-align indels and split records with several ALT alleles</td></tr>
+    <tr><td><code>bcftools isec -p DIR A.vcf.gz B.vcf.gz</code></td><td>Compare two call sets</td></tr>
+    <tr><td><code>bcftools filter -s NAME -e 'EXPRESSION'</code></td><td>Label the records that fail a filter</td></tr>
+    <tr><td><code>bcftools stats FILE | grep '^TSTV'</code></td><td>The transition/transversion ratio</td></tr>
+  </table>
+</section>
