@@ -1,6 +1,6 @@
 {
     "a_galaxy_workflow": "true",
-    "annotation": "The steps of Practicals 2 to 5 of GM5 Bioinformatics: fastp, BWA-MEM on the built-in genome GRCh38_GM5 (GRCh38, the six course regions), duplicates marked with samtools, bcftools mpileup (a gVCF) and bcftools call, and the four filters of Practical 5. Before it runs, the BWA-MEM step needs the read group's ID and PU: the flowcell and lane of the reads. Its SM and LB are the proband's: change them for another person.",
+    "annotation": "The steps of Practicals 2 to 5 of GM5 Bioinformatics: fastp twice, as in Practical 2 (the adapters, then the low-quality ends), BWA-MEM on the built-in genome GRCh38_GM5 (GRCh38, the six course regions), duplicates marked with samtools, bcftools mpileup (a gVCF) and bcftools call, and the four filters of Practical 5. Before it runs, the BWA-MEM step needs the read group's ID and PU: the flowcell and lane of the reads. Its SM and LB are the proband's: change them for another person.",
     "format-version": "0.1",
     "name": "GM5: one person's reads to filtered variants",
     "steps": {
@@ -113,7 +113,7 @@
             "workflow_outputs": []
         },
         "4": {
-            "annotation": "",
+            "annotation": "Trim the adapters (the first fastp command of Practical 2)",
             "content_id": "toolshed.g2.bx.psu.edu/repos/iuc/fastp/fastp/0.20.1+galaxy0",
             "errors": null,
             "id": 4,
@@ -164,7 +164,7 @@
                 "owner": "iuc",
                 "tool_shed": "toolshed.g2.bx.psu.edu"
             },
-            "tool_state": "{\"q\":15,\"u\":40,\"l\":36,\"disable_quality_filtering\":true,\"disable_trim_poly_g\":true,\"cut_front\":true,\"cut_front_window_size\":1,\"cut_front_mean_quality\":3,\"cut_tail\":true,\"cut_tail_window_size\":1,\"cut_tail_mean_quality\":3,\"cut_right\":true,\"cut_right_window_size\":4,\"cut_right_mean_quality\":15,\"pe_adapters\":false,\"__page__\":null,\"__rerun_remap_job_id__\":null}",
+            "tool_state": "{\"q\":15,\"u\":40,\"l\":36,\"disable_quality_filtering\":true,\"disable_trim_poly_g\":true,\"pe_adapters\":false,\"__page__\":null,\"__rerun_remap_job_id__\":null,\"disable_adapter_trimming\":false,\"cut_front\":false,\"cut_front_window_size\":4,\"cut_front_mean_quality\":20,\"cut_tail\":false,\"cut_tail_window_size\":4,\"cut_tail_mean_quality\":20,\"cut_right\":false,\"cut_right_window_size\":4,\"cut_right_mean_quality\":20}",
             "tool_version": "0.20.1+galaxy0",
             "type": "tool",
             "uuid": "e20b6bb6-edd7-4b4b-8ee4-19d3d5377e08",
@@ -172,17 +172,72 @@
             "workflow_outputs": []
         },
         "5": {
-            "annotation": "",
-            "content_id": "toolshed.g2.bx.psu.edu/repos/devteam/bwa/bwa_mem/0.7.19",
+            "annotation": "Trim the low-quality ends (the second fastp command of Practical 2)",
+            "content_id": "toolshed.g2.bx.psu.edu/repos/iuc/fastp/fastp/0.20.1+galaxy0",
             "errors": null,
             "id": 5,
             "input_connections": {
-                "fastq1": {
+                "in1": {
                     "id": 4,
                     "output_name": "out1"
                 },
-                "fastq2": {
+                "in2": {
                     "id": 4,
+                    "output_name": "out2"
+                }
+            },
+            "inputs": [],
+            "label": null,
+            "name": "fastp",
+            "outputs": [
+                {
+                    "name": "out1",
+                    "type": "fastqsanger"
+                },
+                {
+                    "name": "out2",
+                    "type": "fastqsanger"
+                },
+                {
+                    "name": "report_html",
+                    "type": "html"
+                },
+                {
+                    "name": "report_json",
+                    "type": "json"
+                }
+            ],
+            "position": {
+                "left": 460,
+                "top": 16
+            },
+            "post_job_actions": {},
+            "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/fastp/fastp/0.20.1+galaxy0",
+            "tool_shed_repository": {
+                "changeset_revision": "workbench",
+                "name": "fastp",
+                "owner": "iuc",
+                "tool_shed": "toolshed.g2.bx.psu.edu"
+            },
+            "tool_state": "{\"q\":15,\"u\":40,\"l\":36,\"disable_quality_filtering\":true,\"disable_trim_poly_g\":true,\"pe_adapters\":false,\"__page__\":null,\"__rerun_remap_job_id__\":null,\"disable_adapter_trimming\":true,\"cut_front\":true,\"cut_front_window_size\":1,\"cut_front_mean_quality\":3,\"cut_tail\":true,\"cut_tail_window_size\":1,\"cut_tail_mean_quality\":3,\"cut_right\":true,\"cut_right_window_size\":4,\"cut_right_mean_quality\":15}",
+            "tool_version": "0.20.1+galaxy0",
+            "type": "tool",
+            "uuid": "e5195ac9-28d7-461e-8621-a26023e5adf7",
+            "when": null,
+            "workflow_outputs": []
+        },
+        "6": {
+            "annotation": "",
+            "content_id": "toolshed.g2.bx.psu.edu/repos/devteam/bwa/bwa_mem/0.7.19",
+            "errors": null,
+            "id": 6,
+            "input_connections": {
+                "fastq1": {
+                    "id": 5,
+                    "output_name": "out1"
+                },
+                "fastq2": {
+                    "id": 5,
                     "output_name": "out2"
                 }
             },
@@ -196,7 +251,7 @@
                 }
             ],
             "position": {
-                "left": 460,
+                "left": 682,
                 "top": 16
             },
             "post_job_actions": {},
@@ -214,14 +269,14 @@
             "when": null,
             "workflow_outputs": []
         },
-        "6": {
+        "7": {
             "annotation": "",
             "content_id": "gm5_samtools_markdup",
             "errors": null,
-            "id": 6,
+            "id": 7,
             "input_connections": {
                 "input": {
-                    "id": 5,
+                    "id": 6,
                     "output_name": "bam_output"
                 }
             },
@@ -239,26 +294,26 @@
                 }
             ],
             "position": {
-                "left": 682,
+                "left": 904,
                 "top": 16
             },
             "post_job_actions": {},
             "tool_id": "gm5_samtools_markdup",
             "tool_state": "{\"remove\":false,\"__page__\":null,\"__rerun_remap_job_id__\":null}",
-            "tool_version": "1.17",
+            "tool_version": "1.21",
             "type": "tool",
             "uuid": "45d226b4-f593-4f95-b3d3-3038d91631f7",
             "when": null,
             "workflow_outputs": []
         },
-        "7": {
+        "8": {
             "annotation": "",
             "content_id": "toolshed.g2.bx.psu.edu/repos/devteam/samtools_flagstat/samtools_flagstat/2.0.5",
             "errors": null,
-            "id": 7,
+            "id": 8,
             "input_connections": {
                 "input1": {
-                    "id": 6,
+                    "id": 7,
                     "output_name": "output"
                 }
             },
@@ -272,7 +327,7 @@
                 }
             ],
             "position": {
-                "left": 904,
+                "left": 1126,
                 "top": 16
             },
             "post_job_actions": {},
@@ -290,14 +345,14 @@
             "when": null,
             "workflow_outputs": []
         },
-        "8": {
+        "9": {
             "annotation": "",
             "content_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_mpileup/bcftools_mpileup/1.10",
             "errors": null,
-            "id": 8,
+            "id": 9,
             "input_connections": {
                 "input_bam": {
-                    "id": 6,
+                    "id": 7,
                     "output_name": "output"
                 },
                 "regions": {
@@ -315,7 +370,7 @@
                 }
             ],
             "position": {
-                "left": 904,
+                "left": 1126,
                 "top": 148
             },
             "post_job_actions": {},
@@ -333,14 +388,14 @@
             "when": null,
             "workflow_outputs": []
         },
-        "9": {
+        "10": {
             "annotation": "",
             "content_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_call/bcftools_call/1.10",
             "errors": null,
-            "id": 9,
+            "id": 10,
             "input_connections": {
                 "input_file": {
-                    "id": 8,
+                    "id": 9,
                     "output_name": "output_file"
                 }
             },
@@ -354,7 +409,7 @@
                 }
             ],
             "position": {
-                "left": 1126,
+                "left": 1348,
                 "top": 16
             },
             "post_job_actions": {},
@@ -369,45 +424,6 @@
             "tool_version": "1.10",
             "type": "tool",
             "uuid": "4955f140-af75-4e86-904a-9ae7a9e0d9ab",
-            "when": null,
-            "workflow_outputs": []
-        },
-        "10": {
-            "annotation": "",
-            "content_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_filter/bcftools_filter/1.10",
-            "errors": null,
-            "id": 10,
-            "input_connections": {
-                "input_file": {
-                    "id": 9,
-                    "output_name": "output_file"
-                }
-            },
-            "inputs": [],
-            "label": null,
-            "name": "bcftools filter",
-            "outputs": [
-                {
-                    "name": "output_file",
-                    "type": "vcf_bgzip"
-                }
-            ],
-            "position": {
-                "left": 1348,
-                "top": 16
-            },
-            "post_job_actions": {},
-            "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_filter/bcftools_filter/1.10",
-            "tool_shed_repository": {
-                "changeset_revision": "workbench",
-                "name": "bcftools_filter",
-                "owner": "iuc",
-                "tool_shed": "toolshed.g2.bx.psu.edu"
-            },
-            "tool_state": "{\"include\":\"\",\"exclude\":\"QUAL<30\",\"soft_filter\":\"QUAL30\",\"mode\":\"\",\"output_type\":\"z\",\"__page__\":null,\"__rerun_remap_job_id__\":null}",
-            "tool_version": "1.10",
-            "type": "tool",
-            "uuid": "846502b6-6b79-4ff0-9919-9e992c4590df",
             "when": null,
             "workflow_outputs": []
         },
@@ -443,10 +459,10 @@
                 "owner": "iuc",
                 "tool_shed": "toolshed.g2.bx.psu.edu"
             },
-            "tool_state": "{\"include\":\"\",\"exclude\":\"INFO/DP<10\",\"soft_filter\":\"DP10\",\"mode\":\"+\",\"output_type\":\"z\",\"__page__\":null,\"__rerun_remap_job_id__\":null}",
+            "tool_state": "{\"include\":\"\",\"exclude\":\"QUAL<30\",\"soft_filter\":\"QUAL30\",\"mode\":\"\",\"output_type\":\"z\",\"__page__\":null,\"__rerun_remap_job_id__\":null}",
             "tool_version": "1.10",
             "type": "tool",
-            "uuid": "32a6237e-99e7-4fe5-8236-10c619811822",
+            "uuid": "846502b6-6b79-4ff0-9919-9e992c4590df",
             "when": null,
             "workflow_outputs": []
         },
@@ -482,10 +498,10 @@
                 "owner": "iuc",
                 "tool_shed": "toolshed.g2.bx.psu.edu"
             },
-            "tool_state": "{\"include\":\"\",\"exclude\":\"INFO/MQ<40\",\"soft_filter\":\"MQ40\",\"mode\":\"+\",\"output_type\":\"z\",\"__page__\":null,\"__rerun_remap_job_id__\":null}",
+            "tool_state": "{\"include\":\"\",\"exclude\":\"INFO/DP<10\",\"soft_filter\":\"DP10\",\"mode\":\"+\",\"output_type\":\"z\",\"__page__\":null,\"__rerun_remap_job_id__\":null}",
             "tool_version": "1.10",
             "type": "tool",
-            "uuid": "0080fc20-3381-48f6-8ac1-b0e84a673682",
+            "uuid": "32a6237e-99e7-4fe5-8236-10c619811822",
             "when": null,
             "workflow_outputs": []
         },
@@ -511,6 +527,45 @@
             ],
             "position": {
                 "left": 2014,
+                "top": 16
+            },
+            "post_job_actions": {},
+            "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_filter/bcftools_filter/1.10",
+            "tool_shed_repository": {
+                "changeset_revision": "workbench",
+                "name": "bcftools_filter",
+                "owner": "iuc",
+                "tool_shed": "toolshed.g2.bx.psu.edu"
+            },
+            "tool_state": "{\"include\":\"\",\"exclude\":\"INFO/MQ<40\",\"soft_filter\":\"MQ40\",\"mode\":\"+\",\"output_type\":\"z\",\"__page__\":null,\"__rerun_remap_job_id__\":null}",
+            "tool_version": "1.10",
+            "type": "tool",
+            "uuid": "0080fc20-3381-48f6-8ac1-b0e84a673682",
+            "when": null,
+            "workflow_outputs": []
+        },
+        "14": {
+            "annotation": "",
+            "content_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_filter/bcftools_filter/1.10",
+            "errors": null,
+            "id": 14,
+            "input_connections": {
+                "input_file": {
+                    "id": 13,
+                    "output_name": "output_file"
+                }
+            },
+            "inputs": [],
+            "label": null,
+            "name": "bcftools filter",
+            "outputs": [
+                {
+                    "name": "output_file",
+                    "type": "vcf_bgzip"
+                }
+            ],
+            "position": {
+                "left": 2236,
                 "top": 16
             },
             "post_job_actions": {},

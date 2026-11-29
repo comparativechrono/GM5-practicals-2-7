@@ -27,10 +27,11 @@
   </div>
   <details class="catchup">
     <summary>If you have not done Practical 2</summary>
-    <p>These commands make the two trimmed files from the proband's reads in one step, with the same settings as Practical 2 (adapter and quality trimming together, as the pipeline of Practical 7 does it). They take about 20 seconds. The proband's reads must be in <code>~/GM5_family/data/proband</code>: if they are not, add them on the <a href="index.html#reads">start page</a>.</p>
+    <p>These commands make the two trimmed files from the proband's reads with the two fastp steps of Practical 2: first the adapters, then the low-quality ends. They take about 30 seconds. The proband's reads must be in <code>~/GM5_family/data/proband</code>: if they are not, add them on the <a href="index.html#reads">start page</a>.</p>
     <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work
 cd ~/GM5_family/work
-fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json</pre>
+fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.adapt.paired.fastq.gz -O TRIO-A_2-1_R2.adapt.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --length_required 36 -h fastp_adapt.html -j fastp_adapt.json
+fastp -i TRIO-A_2-1_R1.adapt.paired.fastq.gz -I TRIO-A_2-1_R2.adapt.paired.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz -A -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json</pre>
   </details>
   <p>Run every command from inside <code>~/GM5_family/work</code>. The questions are numbered Q3.1 to Q3.15; type your answers in the boxes, and <b>My answers</b> at the top downloads them.</p>
   <div class="name-field"><label for="studentName"><b>Your name</b> (if you want it on your downloaded answers):</label> <input id="studentName" type="text" data-student-name autocomplete="name"></div>

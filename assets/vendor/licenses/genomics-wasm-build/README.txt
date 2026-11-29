@@ -1,6 +1,6 @@
 BWA, BWA-MEM2, HISAT2, FreeBayes, featureCounts, StringTie, kallisto, Salmon, mosdepth, Cutadapt, LoFreq,
-SomaticSniper, Strelka2, Kraken2, Bracken, Prodigal, HMMER, bustools, PLINK 2, MACS3, Delly, minigraph and the R
-package locfit – from the genomics-wasm project
+SomaticSniper, Strelka2, Kraken2, Bracken, Prodigal, HMMER, bustools, PLINK 2, MACS3, Delly, minigraph, SAMtools,
+BCFtools, HTSlib's bgzip, tabix and htsfile, and the R package locfit – from the genomics-wasm project
 ======================================================================================================================
 The WebAssembly builds of BWA 0.7.19, HISAT2 2.2.2 and FreeBayes 1.3.6 in ../../biowasm/, and of the
 R package locfit 1.5-9.12 in ../../r-packages/, come from the genomics-wasm project:
@@ -462,3 +462,117 @@ Delly and minigraph (added on 28 November 2026)
   fault; in WebAssembly it goes on, and the column matechr of FILE cannot be trusted for such reads. The terminal says
   so; the calls are not affected. The CPU time and the peak memory at the end of minigraph's messages are not measured
   in a browser (3 seconds and 0 GB, whatever it did).
+
+BCFtools with its plugins (added on 29 November 2026)
+  BCFtools 1.21 in ../../genomics-wasm/bcftools/1.21/, with all 39 of its plugins built into the program, and the
+  example data in data/examples/family/, come from the same project at commit e6e8e11 (its port of HTSlib's tools,
+  tools/hts, came in on 21 October 2026 – pull request 8, merged at 170e9f0 – and last changed at 184918b). It
+  replaced BCFtools 1.10 of the Biowasm project, which could not load plugins. Its parts of the repository, in its
+  layout:
+  scripts/           build-hts.py (native, native with the port's changes, WebAssembly: BCFtools, SAMtools and
+                     HTSlib's bgzip, tabix and htsfile, for 1.16 and 1.21), fetch-hts-test-data.py (the generator of
+                     the test data, which writes the same files each time)
+  tools/hts/         README.md (the build, the plugins, what is supported, the licences), PORTABILITY.md and the three
+                     patches for 1.21 (portability-1.21.patch for BCFtools, htslib-portability-1.21.patch,
+                     samtools-portability-1.21.patch), prepare-plugins.py (which builds each plugin into the program),
+                     abi-check.c, versions.lock.json (the release archives, with their SHA-256 and sizes, and the
+                     plugins of each version)
+  runtime/           hts.mjs and HTS.md: how genomics-wasm runs the programs. The workbench does not use this module:
+                     its terminal starts each command in a worker of its own (assets/js/threads-worker.mjs) and gives
+                     it its files (assets/js/tools-wasm.js)
+  datasets/hts/      README.md (what the test data is), manifest.json (every file, with its SHA-256)
+  No source code is included here: BCFtools is under the MIT/Expat licence (it would be under the GPL if built with
+  the GNU Scientific Library, which it is not), HTSlib under MIT/Expat and modified BSD, and the libraries built into
+  it are under permissive licences or in the public domain; their sources are the release archives that
+  versions.lock.json names. Of the bundle the build makes – bcftools, samtools, bgzip, tabix, htsfile and a library of
+  HTSlib for WebAssembly – the site used bcftools.mjs and bcftools.wasm alone at first; SAMtools, bgzip, tabix and
+  htsfile followed later that day (see the next section).
+  What was done for this site:
+    workbench/build-hts-for-workbench.sh   the build, step by step: the release archives downloaded first (the build
+                                           checks their SHA-256 and sizes), the build machine's folders mapped out of
+                                           the programs' strings, and the build without network access. (The first
+                                           build of the day ran in the build machine's own folder; this script, made
+                                           for SAMtools, builds in /genomics-wasm – see the next section. bcftools'
+                                           two files are the same from both.)
+  Nothing is linked again: bcftools runs as built. It starts no threads, so it needs no cross-origin isolated page.
+  Its file builtin-plugins.json (the plugins, their sources and symbols) is not here: it names the build machine's
+  folders, in the compiler's options; build-hts.py writes it beside the programs.
+
+  How it was made and checked (29 November 2026)
+  1. With build-hts.py all --version 1.21: BCFtools, SAMtools and HTSlib 1.21 from the unchanged release sources, with
+     bcftools' plugins as shared libraries (as upstream builds them); the same with the port's changes and the plugins
+     built in; and the WebAssembly programs, with Emscripten 3.1.64, and GCC 13.3.0 (Ubuntu 24.04) for the native
+     programs. The WebAssembly programs were built a second time (build-hts.py wasm --version 1.21): bcftools.mjs and
+     bcftools.wasm were the same, byte for byte.
+  2. The project's comparison passed in Node.js 22 and in Chromium (in pages that were not cross-origin isolated):
+     validate-hts.mjs --version 1.21, 62 of 62 cases, each run with the unchanged native programs (with their plugins
+     as shared libraries), the native programs with the port's changes and the WebAssembly ones – every one of the 39
+     plugins on real input, with checked results (VEP fields, allele counts and frequencies, Hardy–Weinberg, Mendelian
+     errors and trio statistics, new mutations, and the rest), calling with mpileup and both callers, normalisation,
+     indexes and region queries, and the portability cases (depths above 2^32, offsets above 4 GiB). Results are
+     compared exactly; only the lines that bcftools writes to record its version and command are left out.
+  In the workbench, with the example data, against the unchanged native bcftools 1.21, as an ordinary page and
+     cross-origin isolated: 100 command lines in the terminal, 89 of them with bcftools (241 checks) – every bcftools
+     command of the help pages Variant calling, bcftools plugins, Reads to variants, Shell scripts, Text and
+     Structural variants, and more: lists of files (merge -l, concat -f, mpileup -b), ^FILE, folders and prefixes
+     written (isec -p, +split, +scatter, convert), --write-index, the threads left out and the errors – and 19 jobs of
+     Galaxy's eleven bcftools tools, three of them refused as they should be (66 checks). The same files and output,
+     byte for byte – or, where bcftools writes the date into a header line of its command, the same but for that date
+     (compressed files once uncompressed, BCF as the records it holds) – and the same messages.
+
+  In the terminal of the workbench
+  bcftools runs this program. --threads N is left out, with a note (bcftools starts no threads here). bcftools is
+  given the files that its arguments name, with their index files (.tbi, .csi, .fai …), and also: the files that merge
+  -l LIST, concat -f LIST and mpileup -b LIST name, and the file of -R, -T or -S written ^FILE ("all but these") –
+  assets/js/tools-wasm.js: bcftoolsListed. What it writes anywhere in the terminal's folders comes back, index files
+  and folders among it. The plugins are those of bcftools 1.21: bcftools plugin -l lists them; plugins from files
+  (.so, BCFTOOLS_PLUGINS) cannot be added, nor can polysomy, which needs the GNU Scientific Library, nor files on the
+  internet (HTSlib was built without libcurl).
+
+SAMtools, bgzip, tabix and htsfile (added on 29 November 2026)
+  SAMtools 1.21 in ../../genomics-wasm/samtools/1.21/, and HTSlib 1.21's bgzip, tabix and htsfile in
+  ../../genomics-wasm/htslib/1.21/, come from the same port and the same build as BCFtools (above). They replaced
+  SAMtools 1.17 and HTSlib 1.17 (bgzip, tabix) of the Biowasm project, so that every HTSlib program of the terminal is
+  1.21; htsfile is new. The records of the port are those of the section above (scripts/build-hts.py, tools/hts/,
+  runtime/, datasets/hts/).
+  What was done for this site:
+    workbench/build-hts-for-workbench.sh   the build: build-hts.py wasm --version 1.21, in a checkout of the project
+                                           at /genomics-wasm, with the build folder
+                                           build/hts/00000000000000000000000000000000. samtools --version prints the
+                                           folders that SAMtools and HTSlib were configured with (CPPFLAGS, LDFLAGS,
+                                           HTSDIR), and build-hts.py builds in build/hts/ID with a new ID every time,
+                                           so the samtools of the first build named a folder of the build machine;
+                                           this one names no other computer. As before: the release archives
+                                           downloaded first, -ffile-prefix-map, no network access.
+  Nothing is linked again: the programs run as built. They start no threads (-@ N is left out in the terminal), so
+  they need no cross-origin isolated page. samtools contains the LZ4 code that comes with SAMtools (for some of its
+  temporary files): its licence, LICENSE.lz4 from the release archive, is with the program – the project's list of
+  notices (requiredNotices in versions.lock.json) does not name it.
+
+  How they were made and checked (29 November 2026)
+  1. With build-hts-for-workbench.sh, twice: the two builds were the same, byte for byte. Against the first build of
+     the day: bcftools, bgzip, tabix and htsfile the same, byte for byte; samtools.wasm different only in the strings
+     that name the build folder.
+  2. The project's comparison (validate-hts.mjs --version 1.21: 62 of 62 cases, in Node.js 22 and in Chromium – see
+     above) covers SAMtools, bgzip, tabix and htsfile too: an unsorted BAM file sorted and indexed, BAM and CRAM
+     round trips with depth, faidx, flagstat, mpileup and view, markdup with optical duplicates whose coordinates are
+     above 2^31, the whole range of the seed of view -s, bgzip and tabix with offsets above 4 GiB.
+  3. In the workbench, against the unchanged native programs (built by build-hts.py from the same sources), as an
+     ordinary page and cross-origin isolated: 154 command lines in the terminal, 152 of them with these programs (387
+     checks) – every command of the help pages that runs samtools, bgzip, tabix or htsfile, and every command of
+     samtools besides, with lists of files, ^FILE, TAG:FILE, CRAM with its reference and without it, the files that
+     commands write next to others, the threads left out and the errors – and the Galaxy tools that run samtools: the
+     five SAM/BAM tools (seven jobs), the five mapping tools (their samtools sort against the native one) and the
+     index that Galaxy makes of a BAM file it is given (51 checks). The same files and output, byte for byte, and the
+     same messages. FreeBayes, LoFreq and Strelka in Galaxy, which run samtools faidx first, gave the same results as
+     before the change, and every code block and button of the help pages ran with the same results as before.
+
+  In the terminal of the workbench
+  samtools runs this program: -@ N and --threads N are left out, with a note. It is given the files that its
+  arguments name, with their index files, and the files that other files name: the lists of merge -b, cat -b,
+  mpileup -b, coverage -b, depth -f and samples -F, the file of view -N and -R written ^FILE, the FILE of -D TAG:FILE,
+  a reference named inside a format option, and the reference that a CRAM file names in its header (UR:), which
+  HTSlib reads when no reference is given – assets/js/tools-wasm.js: samtoolsListed and cramHeader. tview needs -d T
+  or -d H, reheader -c is refused, and view -s with a seed other than 0 gets a note (musl's rand() is not glibc's).
+  bgzip and tabix: -@ N is left out; bgzip FILE removes FILE, also a read-only one of one's own, as on Linux. gzip,
+  gunzip, zcat and zgrep are carried out by bgzip (../../genomics-wasm/htslib/1.21/NOTICE.txt).

@@ -71,7 +71,8 @@
     <p>These commands make both BAM files from the proband's reads: trimming, BWA-MEM with the read group, duplicate marking, and the Bowtie2 alignments. They take about five minutes. The proband's reads must be in <code>~/GM5_family/data/proband</code>: if they are not, add them on the <a href="index.html#reads">start page</a>.</p>
     <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work
 cd ~/GM5_family/work
-fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
+fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.adapt.paired.fastq.gz -O TRIO-A_2-1_R2.adapt.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --length_required 36 -h fastp_adapt.html -j fastp_adapt.json
+fastp -i TRIO-A_2-1_R1.adapt.paired.fastq.gz -I TRIO-A_2-1_R2.adapt.paired.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz -A -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
 RGID=$(zcat TRIO-A_2-1_R1.trim.paired.fastq.gz | head -1 | cut -d: -f1,2 | tr -d @ | tr : .)
 bwa mem -t 2 -R "@RG\tID:$RGID\tSM:TRIO-A_2-1\tLB:TRIO-A_2-1_lib1\tPL:ILLUMINA\tPU:$RGID" ../reference/GRCh38_GM5.fa.gz TRIO-A_2-1_R1.trim.paired.fastq.gz TRIO-A_2-1_R2.trim.paired.fastq.gz | samtools sort -o TRIO-A_2-1.bwa.bam -
 samtools index TRIO-A_2-1.bwa.bam
@@ -107,7 +108,7 @@ bcftools index -t TRIO-A_2-1.g.vcf.gz</pre>
     <tr><td><code>-R</code></td><td>only look at these regions (our six)</td></tr>
     <tr><td><code>-Oz -o</code></td><td>write a compressed VCF to this file; <code>.g.vcf.gz</code> is the usual ending of a gVCF</td></tr>
   </table>
-  <p>It takes about 40 seconds. Look at the first records after the header, and count the records:</p>
+  <p>It takes about 15 seconds. Look at the first records after the header, and count the records:</p>
   <pre class="code" data-run="term-run">zcat TRIO-A_2-1.g.vcf.gz | grep -v '^#' | head -3
 bcftools view -H TRIO-A_2-1.g.vcf.gz | wc -l</pre>
   <div class="activity">
@@ -120,12 +121,12 @@ bcftools view -H TRIO-A_2-1.g.vcf.gz | wc -l</pre>
   </div>
   <div class="q" data-q="p5-q1" data-label="Q5.1">
     <div class="q-text">Many records have <code>&lt;*&gt;</code> as the ALT allele and an <code>END=</code> tag. What does a record like this mean? How many records are in the gVCF?</div>
-    <div class="q-model"><p><code>&lt;*&gt;</code> stands for <i>any allele other than the reference</i>, and a record with <code>END=</code> covers every position from POS to END: it is a block of positions where the reads support the reference, with the smallest depth in the block in <code>MinDP</code>. (GATK writes <code>&lt;NON_REF&gt;</code> for the same thing.) Records without <code>END</code> are single positions, such as possible variant sites, which list the other alleles seen before the <code>&lt;*&gt;</code>. <code>wc -l</code> gives the number of records.</p></div>
+    <div class="q-model"><p><code>&lt;*&gt;</code> stands for <i>any allele other than the reference</i>, and a record with <code>END=</code> covers every position from POS to END: it is a block of positions where the reads support the reference, with the smallest depth in the block in <code>MIN_DP</code>. (GATK writes <code>&lt;NON_REF&gt;</code> for the same thing.) Records without <code>END</code> are single positions, such as possible variant sites, which list the other alleles seen before the <code>&lt;*&gt;</code>. <code>wc -l</code> gives the number of records.</p></div>
   </div>
 
   <h2 id="c-genotype">1.1 Genotype the gVCF</h2>
   <p>A gVCF is a file in between. <code>bcftools call</code> turns it into an ordinary VCF that lists only the variant sites. In Practical 7 you do the same for the whole family at once.</p>
-  <pre class="code" data-run="term-run">bcftools call -mv -f GQ -Oz -o TRIO-A_2-1.vcf.gz TRIO-A_2-1.g.vcf.gz
+  <pre class="code" data-run="term-run">bcftools call -mv -a GQ -Oz -o TRIO-A_2-1.vcf.gz TRIO-A_2-1.g.vcf.gz
 zcat TRIO-A_2-1.vcf.gz | head -1
 bcftools view -H TRIO-A_2-1.vcf.gz | wc -l
 bcftools view -H -v snps TRIO-A_2-1.vcf.gz | wc -l
@@ -134,7 +135,7 @@ bcftools view -H -v indels TRIO-A_2-1.vcf.gz | wc -l</pre>
     <tr><th>Option</th><th>Meaning</th></tr>
     <tr><td><code>-m</code></td><td>use the multiallelic caller, which can call more than one ALT allele at a site</td></tr>
     <tr><td><code>-v</code></td><td>write variant sites only</td></tr>
-    <tr><td><code>-f GQ</code></td><td>add the genotype quality (GQ) to each sample</td></tr>
+    <tr><td><code>-a GQ</code></td><td>add the genotype quality (GQ) to each sample</td></tr>
   </table>
   <div class="activity">
     <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>The variants</div>
@@ -171,13 +172,13 @@ bcftools view -H -v indels TRIO-A_2-1.vcf.gz | wc -l</pre>
   <p>First mark the duplicates in the Bowtie2 alignments. This is the one-line version of the four steps of Practical 4: pipes pass each step's output to the next without files in between. Then call the variants. This time <code>bcftools mpileup</code> goes straight into <code>bcftools call</code> through a pipe, without a gVCF, because we do not need one:</p>
   <pre class="code" data-run="term-run">samtools collate -O TRIO-A_2-1.bt2.bam | samtools fixmate -m - - | samtools sort - | samtools markdup - TRIO-A_2-1.bt2.dedup.bam
 samtools index TRIO-A_2-1.bt2.dedup.bam
-bcftools mpileup -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed TRIO-A_2-1.bt2.dedup.bam | bcftools call -mv -f GQ -Oz -o TRIO-A_2-1.bt2.vcf.gz
+bcftools mpileup -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed TRIO-A_2-1.bt2.dedup.bam | bcftools call -mv -a GQ -Oz -o TRIO-A_2-1.bt2.vcf.gz
 bcftools view -H TRIO-A_2-1.bt2.vcf.gz | wc -l</pre>
   <div class="activity">
     <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>The Bowtie2 call set</div>
     <ol class="steps">
-      <li data-task="p5-bt2dup" data-auto="term:command line~markdup line~TRIO-A_2-1.bt2.dedup.bam code=0">Mark the duplicates of the Bowtie2 alignments. It takes about 40 seconds.</li>
-      <li data-task="p5-bt2call" data-auto="term:command line~bcftools call line~TRIO-A_2-1.bt2.vcf.gz code=0">Call the variants into <code>TRIO-A_2-1.bt2.vcf.gz</code>. It takes about 40 seconds.</li>
+      <li data-task="p5-bt2dup" data-auto="term:command line~markdup line~TRIO-A_2-1.bt2.dedup.bam code=0">Mark the duplicates of the Bowtie2 alignments. It takes about 30 seconds.</li>
+      <li data-task="p5-bt2call" data-auto="term:command line~bcftools call line~TRIO-A_2-1.bt2.vcf.gz code=0">Call the variants into <code>TRIO-A_2-1.bt2.vcf.gz</code>. It takes about 20 seconds.</li>
     </ol>
   </div>
   <div class="q" data-q="p5-q4" data-label="Q5.4">
@@ -319,14 +320,14 @@ grep -vc '^#' bwa_vs_bt2_pass/0000.vcf bwa_vs_bt2_pass/0001.vcf bwa_vs_bt2_pass/
     <p>Do the two call sets agree better once the doubtful calls are left out? If they do not, look at which filter removed the Bowtie2 calls, and think back to Q3.13: is a threshold on the mapping quality fair to both aligners?</p>
 
     <h2 id="g-uncertain">Part 2: where is the proband's genome uncertain?</h2>
-    <p>The gVCF records the smallest depth of each block of reference positions in <code>MinDP</code>. Count the positions in blocks where the depth falls below 10, where we cannot be sure that the proband matches the reference. (<code>%END</code> is the last position of a record.)</p>
-    <pre class="code" data-run="term">bcftools query -i 'INFO/MinDP&lt;10' -f '%CHROM\t%POS\t%END\n' TRIO-A_2-1.g.vcf.gz | awk '{n += $3 - $2 + 1} END {print n}'</pre>
+    <p>The gVCF records the smallest depth of each block of reference positions in <code>MIN_DP</code>. Count the positions in blocks where the depth falls below 10, where we cannot be sure that the proband matches the reference. (<code>%END</code> is the last position of a record.)</p>
+    <pre class="code" data-run="term">bcftools query -i 'INFO/MIN_DP&lt;10' -f '%CHROM\t%POS\t%END\n' TRIO-A_2-1.g.vcf.gz | awk '{n += $3 - $2 + 1} END {print n}'</pre>
     <p>How does the number compare with the size of the six regions (1.59 Mb)? Where would you expect these positions to be? (Hint: Practical 4, Q4.8.)</p>
     <div class="activity">
       <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Optional</div>
       <ol class="steps">
         <li data-task="p5-g1" data-auto="term:command line~bwa_vs_bt2_pass code=0">Compare the passing calls of the two call sets.</li>
-        <li data-task="p5-g2" data-auto="term:command line~MinDP code=0">Count the low-depth positions of the gVCF.</li>
+        <li data-task="p5-g2" data-auto="term:command line~MIN_DP code=0">Count the low-depth positions of the gVCF.</li>
       </ol>
     </div>
   </div>
@@ -341,7 +342,7 @@ grep -vc '^#' bwa_vs_bt2_pass/0000.vcf bwa_vs_bt2_pass/0001.vcf bwa_vs_bt2_pass/
   <table class="table">
     <tr><th>Command</th><th>What it does</th></tr>
     <tr><td><code>bcftools mpileup -g 10 -a AD,DP -f REF -R REGIONS in.bam -Oz -o out.g.vcf.gz</code></td><td>Make a gVCF</td></tr>
-    <tr><td><code>bcftools call -mv -f GQ -Oz -o out.vcf.gz in.g.vcf.gz</code></td><td>Genotype a gVCF, keeping the variant sites</td></tr>
+    <tr><td><code>bcftools call -mv -a GQ -Oz -o out.vcf.gz in.g.vcf.gz</code></td><td>Genotype a gVCF, keeping the variant sites</td></tr>
     <tr><td><code>bcftools mpileup … | bcftools call -mv …</code></td><td>Call variants without a gVCF</td></tr>
     <tr><td><code>bcftools index -t FILE.vcf.gz</code></td><td>Index a compressed VCF file</td></tr>
     <tr><td><code>bcftools view -H -v snps FILE</code></td><td>The records with SNVs, without the header</td></tr>

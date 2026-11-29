@@ -15,7 +15,8 @@ biowasm-build/                 the Biowasm recipes (scripts and patches) with wh
                                  one pinned commit
 biowasm-build-manifest.json    the list of those files, with their addresses and SHA-256
 bowtie2-build/                 how Bowtie 2 was compiled
-genomics-wasm-build/           how BWA, mosdepth, Delly and Cutadapt (with Pyodide) were compiled
+genomics-wasm-build/           how BWA, mosdepth, Delly, Cutadapt (with Pyodide), SAMtools, BCFtools and HTSlib's
+                                 bgzip, tabix and htsfile were compiled
 diffutils-build/               how diff and cmp (GNU diffutils) were compiled: patch, build script, instructions
 grep-perl-build/               how GNU grep 3.11 with PCRE2 10.42 ("grep -P") was compiled
 runtime-libraries/             the licences of the libraries that are part of every program (Emscripten's runtime,

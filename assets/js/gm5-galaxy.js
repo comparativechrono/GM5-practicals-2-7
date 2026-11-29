@@ -13,9 +13,9 @@
      alignments are moved onto the GRCh38 chromosomes as in the terminal
      (gm5-lift.js). A genome from the history works as before;
    - adds the options of the practicals' commands that the forms lack:
-     fastp's adapter file, -Q, -G and trimming windows; the read group's
+     fastp's adapter file, -A, -Q, -G and trimming windows; the read group's
      LB, PL and PU; mpileup's gVCF bands, regions and more BAM files;
-     call's FORMAT fields (-f GQ); and soft filters in bcftools filter;
+     call's FORMAT fields (-a GQ); and soft filters in bcftools filter;
    - adds a tool that marks duplicates as the practicals do: samtools
      collate, fixmate -m, sort and markdup, in one job.
    ===================================================================== */
@@ -71,6 +71,7 @@
     fp.params.splice(
       tail,
       1,
+      { name: 'disable_adapter_trimming', short: '-A', label: 'Disable adapter trimming (-A): leave the adapters alone, as the second fastp step of Practical 2 does', type: 'bool', default: false },
       { name: 'disable_quality_filtering', short: '-Q', label: 'Disable quality filtering (-Q): keep reads whatever their base qualities (-q and -u are then not used)', type: 'bool', default: false },
       { name: 'disable_trim_poly_g', short: '-G', label: 'Disable polyG tail trimming (-G)', type: 'bool', default: false },
       { name: 'cut_front', short: 'cut front', label: 'Cut low-quality bases from the 5′ end, window by window (--cut_front)', type: 'bool', default: false },
@@ -82,6 +83,7 @@
     );
     fp.command = (i, p) => {
       const opt = [];
+      if (p.disable_adapter_trimming) opt.push('-A');
       if (p.disable_quality_filtering) opt.push('-Q');
       else opt.push(`-q ${int(p.q, 15)} -u ${int(p.u, 40)}`);
       opt.push(`-l ${int(p.l, 15)}`);
@@ -89,8 +91,8 @@
       for (const end of ['front', 'tail', 'right']) {
         if (p['cut_' + end]) opt.push(`--cut_${end} --cut_${end}_window_size ${int(p[`cut_${end}_window_size`], 4)} --cut_${end}_mean_quality ${int(p[`cut_${end}_mean_quality`], 20)}`);
       }
-      if (i.adapter_fasta) opt.push(`--adapter_fasta ${i.adapter_fasta}`);
-      if (i.in2 && p.pe_adapters) opt.push('--detect_adapter_for_pe');
+      if (i.adapter_fasta && !p.disable_adapter_trimming) opt.push(`--adapter_fasta ${i.adapter_fasta}`);
+      if (i.in2 && p.pe_adapters && !p.disable_adapter_trimming) opt.push('--detect_adapter_for_pe');
       return `fastp -i ${i.in1}${i.in2 ? ` -I ${i.in2}` : ''} -o out1.fastq${i.in2 ? ' -O out2.fastq' : ''} ${opt.join(' ')} -h report.html -j report.json`;
     };
 
@@ -154,10 +156,10 @@
 
     /* ---------------- bcftools call: FORMAT fields ---------------- */
     const cl = tool('bcftools_call');
-    cl.params.splice(param(cl, 'variants_only') + 1, 0, { name: 'format_fields', short: '-f', label: 'Output format fields: FORMAT fields to add to each genotype (-f, e.g. GQ or GQ,GP; empty for none)', type: 'text', default: '' });
+    cl.params.splice(param(cl, 'variants_only') + 1, 0, { name: 'format_fields', short: '-a', label: 'Output format fields: FORMAT fields to add to each genotype (-a, e.g. GQ or GQ,GP; empty for none)', type: 'text', default: '' });
     cl.command = (i, p) => {
       const f = String(p.format_fields || '').trim();
-      return `bcftools call -${p.method}${p.variants_only ? 'v' : ''}${/^[A-Za-z]+(,[A-Za-z]+)*$/.test(f) ? ' -f ' + f : ''} -O${p.output_type} -o output ${i.input_file}`;
+      return `bcftools call -${p.method}${p.variants_only ? 'v' : ''}${/^[A-Za-z]+(,[A-Za-z]+)*$/.test(f) ? ' -a ' + f : ''} -O${p.output_type} -o output ${i.input_file}`;
     };
 
     /* ---------------- bcftools filter: soft filters, as in Practical 5 ---------------- */
@@ -184,10 +186,10 @@
       toolId: 'gm5_samtools_markdup',
       name: 'Mark duplicates',
       desc: 'with samtools collate, fixmate, sort and markdup',
-      version: '1.17',
+      version: '1.21',
       section: 'SAM/BAM',
       needs: 'samtools',
-      requirements: [['samtools', '1.17']],
+      requirements: [['samtools', '1.21']],
       cite: ['samtools_bcftools2021'],
       inputs: [{ name: 'input', short: 'BAM', label: 'Alignments (BAM)', ext: ['bam'], nice: 'input.bam' }],
       params: [{ name: 'remove', short: '-r', label: 'Remove the duplicates instead of marking them (-r)', type: 'bool', default: false }],

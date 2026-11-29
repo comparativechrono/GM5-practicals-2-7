@@ -43,7 +43,7 @@ Please share the reads with students through a secure route that your organisati
 
 ## How the site differs from the VM
 
-Most programs are the same ones, compiled to WebAssembly. The programs of the VM that cannot run in a browser are replaced by others that do the same jobs, and each page says so where it matters:
+Most programs are the same ones, compiled to WebAssembly. samtools and bcftools are version 1.21 here (1.25 on the VM), and bcftools has all its plugins built in. The programs of the VM that cannot run in a browser are replaced by others that do the same jobs, and each page says so where it matters:
 
 | On the VM | On this site |
 | --- | --- |
@@ -53,8 +53,8 @@ Most programs are the same ones, compiled to WebAssembly. The programs of the VM
 | GATK HaplotypeCaller (gVCF), GenotypeGVCFs, CombineGVCFs | bcftools mpileup `-g`, bcftools call, bcftools merge `-g` |
 | a second caller to compare with (bcftools) | bcftools on the Bowtie2 alignments |
 | GATK VariantFiltration | bcftools filter |
-| bcftools +mendelian2 | bcftools expressions |
-| +trio-dnm3, WhatsHap | not on the site |
+| bcftools +trio-dnm3 | +trio-dnm2, the earlier version of the same plugin |
+| WhatsHap | not on the site |
 | IGV | igv.js in the Genome browser tab, with the course reference and its MANE Select genes |
 | the Ensembl VEP session | VEP through Ensembl's REST API (curl, jq and the Databases tab) |
 | Snakemake with the GATK pipeline | the workbench's Snakemake, with the pipeline rewritten for the site's programs (`build/p27/course/pipeline`) |
@@ -86,7 +86,7 @@ python3 build/p27/build_p27.py --workbench ../bioinformatics-workbench
 
 The build writes the pages, `assets/`, `data/`, `THIRD_PARTY.md` and `serve.py` afresh, and leaves `build/` and this README alone. To change the text of a practical, edit `build/p27/pages/practical-N.html` and build again. `build/p27/page-gm5.js` holds what is particular to this site: the course folder, the read files and their checksums, the genome browser's genome, the pages' notebooks, how the AI assistant is set up, and the messages for the VM's programs that are not here; `build/p27/gm5-galaxy.js` holds Galaxy's additions. The build adds one line to its copy of the workbench's `galaxy.js`, so that `gm5-galaxy.js` can add to its tools, and stops if that line of `galaxy.js` has changed. `build/kit` began as the kit of the site of Practical 1, and this copy has the additions for the tabs and the notebooks.
 
-Every command in the pages was run in a browser with the TRIO-A reads, from the start page to the end of Practical 7; Practical 6's request to Ensembl was sent with public example variants in place of the family's. The Galaxy workflow was run on the proband's reads in the same way, and gave the same variant records as the commands of Practicals 2 to 5.
+Every command in the pages was run in a browser with the TRIO-A reads, from the start page to the end of Practical 7; Practical 6's request to Ensembl was sent with public example variants in place of the family's. The Galaxy workflow was run on the proband's reads in the same way, and gave the same variant records as the commands of Practicals 2 to 5. It trims in two fastp steps, as Practical 2 does, and so do the catch-up boxes of the later pages. The pipeline of Practical 7 trims in one command, as the course book's pipeline does, so on the Galaxy page the family's VCF differs from Practical 7's at a few sites, which the page explains. With all three people's datasets kept, Galaxy can run out of memory on a computer with 8 GB; the page tells students to delete and purge each finished run's reads before the next.
 
 ## Licences
 

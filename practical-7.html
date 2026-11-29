@@ -78,7 +78,8 @@
     <p>These commands make the proband's BAM file and gVCF from the proband's reads, with the steps of Practicals 2 to 5. They take about three minutes. The proband's reads must be in <code>~/GM5_family/data/proband</code>: if they are not, add them on the <a href="index.html#reads">start page</a>.</p>
     <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work
 cd ~/GM5_family/work
-fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
+fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.adapt.paired.fastq.gz -O TRIO-A_2-1_R2.adapt.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --length_required 36 -h fastp_adapt.html -j fastp_adapt.json
+fastp -i TRIO-A_2-1_R1.adapt.paired.fastq.gz -I TRIO-A_2-1_R2.adapt.paired.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz -A -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
 RGID=$(zcat TRIO-A_2-1_R1.trim.paired.fastq.gz | head -1 | cut -d: -f1,2 | tr -d @ | tr : .)
 bwa mem -t 2 -R "@RG\tID:$RGID\tSM:TRIO-A_2-1\tLB:TRIO-A_2-1_lib1\tPL:ILLUMINA\tPU:$RGID" ../reference/GRCh38_GM5.fa.gz TRIO-A_2-1_R1.trim.paired.fastq.gz TRIO-A_2-1_R2.trim.paired.fastq.gz | samtools sort -o TRIO-A_2-1.bwa.bam -
 samtools index TRIO-A_2-1.bwa.bam
@@ -127,7 +128,7 @@ open dag.png</pre>
     <div class="q-text">How many jobs does the dry run list, and how many of them are <code>trim</code> jobs? Which rule has arrows coming into it from two different rules, and why?</div>
     <div class="q-model"><p>Ten jobs: <code>trim</code>, <code>align</code>, <code>mark_duplicates</code> and <code>gvcf</code> once for each parent, then <code>summary</code> and <code>all</code>. Two are <code>trim</code> jobs. <code>summary</code> needs the fastp reports, made by <code>trim</code>, and the duplicate statistics, made by <code>mark_duplicates</code>, so it has arrows from both rules for both parents. <code>all</code> only lists what we want at the end.</p></div>
   </div>
-  <p>Now run the pipeline. It takes about six minutes, and the terminal shows each job as it starts and finishes. While you wait, read the rules of the Snakefile again, or the next chapter.</p>
+  <p>Now run the pipeline. It takes about five minutes, and the terminal shows each job as it starts and finishes. While you wait, read the rules of the Snakefile again, or the next chapter.</p>
   <pre class="code" data-run="term">snakemake --cores 1</pre>
   <div class="activity">
     <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Run it</div>
@@ -267,13 +268,13 @@ snakemake --cores 1</pre>
 ls TRIO-A_2-1.g.vcf.gz ../pipeline/gvcf/</pre>
   <p><code>bcftools merge -g</code> combines the three gVCFs, and <code>bcftools call</code> genotypes all three people together at every site where any of them may have a variant. Because the gVCFs record the evidence at every position, a parent who matches the reference at the proband's variant gets a real <code>0/0</code> genotype rather than a missing one. On the VM, GATK's CombineGVCFs and GenotypeGVCFs did this.</p>
   <pre class="code" data-run="term-run">bcftools merge -g ../reference/GRCh38_GM5.fa.gz ../pipeline/gvcf/TRIO-A_1-1.g.vcf.gz ../pipeline/gvcf/TRIO-A_1-2.g.vcf.gz TRIO-A_2-1.g.vcf.gz -Oz -o TRIO-A.g.vcf.gz
-bcftools call -mv -f GQ -Oz -o TRIO-A.vcf.gz TRIO-A.g.vcf.gz
+bcftools call -mv -a GQ -Oz -o TRIO-A.vcf.gz TRIO-A.g.vcf.gz
 bcftools query -l TRIO-A.vcf.gz
 bcftools view -H TRIO-A.vcf.gz | wc -l</pre>
   <div class="activity">
     <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Joint genotyping</div>
     <ol class="steps">
-      <li data-task="p7-merge" data-auto="term:command line~bcftools merge -g code=0">Merge the three gVCFs into <code>TRIO-A.g.vcf.gz</code>. It takes about 20 seconds.</li>
+      <li data-task="p7-merge" data-auto="term:command line~bcftools merge -g code=0">Merge the three gVCFs into <code>TRIO-A.g.vcf.gz</code>. It takes about 10 seconds.</li>
       <li data-task="p7-call" data-auto="term:command line~bcftools call line~TRIO-A.vcf.gz code=0">Genotype the family into <code>TRIO-A.vcf.gz</code>.</li>
       <li data-task="p7-samples" data-auto="term:command line~query -l code=0">List the samples.</li>
     </ol>
@@ -335,20 +336,19 @@ TRIO-A TRIO-A_1-1 0 0 2 1</pre>
     <tr><td>homozygous ALT (<code>1/1</code>)</td><td>either parent <code>0/0</code></td><td>that parent has no ALT allele to pass on</td></tr>
     <tr><td>homozygous reference (<code>0/0</code>)</td><td>either parent <code>1/1</code></td><td>that parent has no reference allele to pass on</td></tr>
   </table>
-  <p>On the VM, the bcftools plugin <code>+mendelian2</code> counted these. The bcftools of this site has no plugins, so count them with an expression: in bcftools, <code>RR</code> is homozygous reference, <code>AA</code> homozygous ALT and <code>het</code> heterozygous. The first command counts the sites where all three people have a genotype; the second counts the errors with the proband [2] as the child; the third pretends that the mother [0] is the child of the other two:</p>
-  <pre class="code" data-run="term-run">bcftools view -H -i 'GT[0]!="mis" &amp;&amp; GT[1]!="mis" &amp;&amp; GT[2]!="mis"' TRIO-A.csq.vcf.gz | wc -l
-bcftools view -H -i '(GT[2]="het" &amp;&amp; GT[0]="RR" &amp;&amp; GT[1]="RR") || (GT[2]="het" &amp;&amp; GT[0]="AA" &amp;&amp; GT[1]="AA") || (GT[2]="AA" &amp;&amp; (GT[0]="RR" || GT[1]="RR")) || (GT[2]="RR" &amp;&amp; (GT[0]="AA" || GT[1]="AA"))' TRIO-A.csq.vcf.gz | wc -l
-bcftools view -H -i '(GT[0]="het" &amp;&amp; GT[1]="RR" &amp;&amp; GT[2]="RR") || (GT[0]="het" &amp;&amp; GT[1]="AA" &amp;&amp; GT[2]="AA") || (GT[0]="AA" &amp;&amp; (GT[1]="RR" || GT[2]="RR")) || (GT[0]="RR" &amp;&amp; (GT[1]="AA" || GT[2]="AA"))' TRIO-A.csq.vcf.gz | wc -l</pre>
+  <p>The bcftools plugin <code>+mendelian2</code> counts the genotypes that break these rules. With <code>-P</code> it reads the trio from the PED file; with <code>-p</code> you give the samples in the order <b>child, father, mother</b>. The second command pretends that the mother is the child of the other two:</p>
+  <pre class="code" data-run="term-run">bcftools +mendelian2 TRIO-A.csq.vcf.gz -P TRIO-A.ped --rules GRCh38
+bcftools +mendelian2 TRIO-A.csq.vcf.gz -p TRIO-A_1-1,TRIO-A_1-2,TRIO-A_2-1 --rules GRCh38</pre>
   <div class="activity">
     <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Mendelian errors</div>
     <ol class="steps">
-      <li data-task="p7-mend" data-auto="term:command line~GT[2]=&quot;het&quot; line~GT[0]=&quot;RR&quot; code=0">Count the Mendelian errors with the proband as the child.</li>
-      <li data-task="p7-mend2" data-auto="term:command line~GT[0]=&quot;het&quot; line~GT[1]=&quot;RR&quot; code=0">Count them again with the mother as the child.</li>
+      <li data-task="p7-mend" data-auto="term:command line~+mendelian2 line~TRIO-A.ped code=0">Count the Mendelian errors with the pedigree of the PED file.</li>
+      <li data-task="p7-mend2" data-auto="term:command line~+mendelian2 line~TRIO-A_1-1,TRIO-A_1-2,TRIO-A_2-1 code=0">Count them again with the mother as the child.</li>
     </ol>
   </div>
   <div class="q" data-q="p7-q12" data-label="Q7.12">
-    <div class="q-text">How many sites have a genotype for all three people? How many Mendelian errors are there with the correct pedigree, and how many when the mother is treated as the child? What does this tell you?</div>
-    <div class="q-model"><p>With the correct pedigree, the errors should be a small fraction of the sites. They come from genotyping errors (a heterozygous parent called <code>0/0</code> where the reads are few, for example) and from the de novo variants that you look for next. With the wrong pedigree there are many times more errors, because the genotypes of unrelated, or wrongly ordered, people do not follow Mendel's rules. A count like the second is what you expect when the samples are who the PED file says they are; a count like the third would mean a sample mix-up or a wrong pedigree, and the analysis should stop until it is resolved.</p></div>
+    <div class="q-text">How many Mendelian errors (<code>nmerr</code>) and consistent sites (<code>ngood</code>) are there with the correct pedigree? The second command pretends the mother is the child. How many errors does that give? What does this tell you?</div>
+    <div class="q-model"><p>With the correct pedigree, the errors should be a small fraction of the sites. They come from genotyping errors (a heterozygous parent called <code>0/0</code> where the reads are few, for example) and from the de novo variants that you look for next. With the wrong pedigree there are many times more errors, because the genotypes of unrelated, or wrongly ordered, people do not follow Mendel's rules. A count like the first is what you expect when the samples are who the PED file says they are; a count like the second would mean a sample mix-up or a wrong pedigree, and the analysis should stop until it is resolved.</p></div>
   </div>
 </section>
 
@@ -503,11 +503,15 @@ bcftools query -i 'GT[2]="alt"' -f '%CHROM\t%POS\t%REF\t%ALT\t%BCSQ\n' TRIO-A.pr
 bcftools query -i 'FILTER="PASS"' -f '%CHROM\t%POS\t%INFO/END\t%INFO/SVTYPE\t[%GT ]\n' TRIO-A.delly.bcf</pre>
     <p>The genotypes are in the order of the BAM files given: proband, mother, father. Look in the list for what you found in WDR53. Do Delly's genotypes agree with what you saw in the genome browser? What do you make of the other calls?</p>
 
-    <h2 id="g-joint">Part 2: call the trio from the three BAM files at once</h2>
+    <h2 id="g-joint">Part 2: a second opinion on the de novo with bcftools</h2>
     <p>Instead of merging gVCFs, mpileup can read the three BAM files together. Call the trio this way, find the de novo candidates again, and compare them with those of chapter B3:</p>
-    <pre class="code" data-run="term-run">bcftools mpileup -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed ../pipeline/bam/TRIO-A_1-1.dedup.bam ../pipeline/bam/TRIO-A_1-2.dedup.bam TRIO-A_2-1.dedup.bam | bcftools call -mv -f GQ -Oz -o TRIO-A.joint.vcf.gz
+    <pre class="code" data-run="term-run">bcftools mpileup -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed ../pipeline/bam/TRIO-A_1-1.dedup.bam ../pipeline/bam/TRIO-A_1-2.dedup.bam TRIO-A_2-1.dedup.bam | bcftools call -mv -a GQ -Oz -o TRIO-A.joint.vcf.gz
 bcftools view -i 'GT[2]="het" &amp;&amp; GT[0]="ref" &amp;&amp; GT[1]="ref" &amp;&amp; MIN(FMT/GQ)&gt;=20 &amp;&amp; MIN(FMT/DP)&gt;=10' TRIO-A.joint.vcf.gz | bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t[%GT:%AD ]\n'</pre>
-    <p>It takes about two minutes. Calling the samples together lets the caller use the evidence of all three at each site. Do you get the same candidates?</p>
+    <p>It takes about a minute. Calling the samples together lets the caller use the evidence of all three at each site. Do you get the same candidates?</p>
+    <p>Then score every site with the plugin <code>+trio-dnm2</code>. It weighs the reads that support each allele in the three people and writes a score for the child, FORMAT/DNM: the logarithm of the probability that the site is a new mutation, so the closer to 0, the more likely. Its default model uses the base qualities of each allele (FORMAT/QS, from <code>bcftools mpileup -a QS</code>); <code>--with-pAD</code> makes it use the parents' allele depths instead, which this call has. The course book uses <code>+trio-dnm3</code>, the newer version of the plugin in the VM's bcftools.</p>
+    <pre class="code" data-run="term-run">bcftools +trio-dnm2 -P TRIO-A.ped --with-pAD TRIO-A.joint.vcf.gz -Oz -o TRIO-A.joint.dnm.vcf.gz
+bcftools query -i 'FMT/DNM[2] &gt; -3' -f '%CHROM\t%POS\t%REF\t%ALT\t[%DNM ]\n' TRIO-A.joint.dnm.vcf.gz</pre>
+    <p>Which sites does it score highest? Is the variant that you checked in the genome browser among them?</p>
 
     <h2 id="g-proband">Part 3: run the proband through the pipeline too</h2>
     <p>Copy the pipeline folder, add the proband to the samples in <code>config.yaml</code> with the flowcell and lane of Q2.3 (for example <code>TRIO-A_2-1: FLOWCELL.LANE</code>, with your values), and point <code>reads_dir</code> at a folder that holds all six FASTQ files:</p>
@@ -516,12 +520,13 @@ cp ~/GM5_family/data/proband/*.fastq.gz ~/GM5_family/data/parents/*.fastq.gz ~/G
 cp -r ~/GM5_family/pipeline ~/GM5_family/pipeline_all
 cd ~/GM5_family/pipeline_all
 rm -rf bam gvcf qc logs trimmed</pre>
-    <p>Edit <code>config.yaml</code> with <code>nano config.yaml</code>, run <code>snakemake -n</code> and then <code>snakemake --cores 1</code> (about nine minutes, as the parents' jobs run again in the new folder). Does the proband's pipeline gVCF give the same variants as the one you made by hand? (Hint: <code>bcftools call</code> on each, then <code>bcftools isec</code>.)</p>
+    <p>Edit <code>config.yaml</code> with <code>nano config.yaml</code>, run <code>snakemake -n</code> and then <code>snakemake --cores 1</code> (about seven minutes, as the parents' jobs run again in the new folder). Does the proband's pipeline gVCF give the same variants as the one you made by hand? (Hint: <code>bcftools call</code> on each, then <code>bcftools isec</code>.)</p>
     <div class="activity">
       <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg>Optional</div>
       <ol class="steps">
         <li data-task="p7-g-delly" data-auto="term:command line~delly sr code=0">Call structural variants with Delly.</li>
         <li data-task="p7-g-joint" data-auto="term:command line~TRIO-A.joint.vcf.gz code=0">Call the trio from the three BAM files.</li>
+        <li data-task="p7-g-dnm" data-auto="term:command line~+trio-dnm2 code=0">Score the sites with <code>+trio-dnm2</code>.</li>
         <li data-task="p7-g-all" data-check="file:~/GM5_family/pipeline_all/gvcf/TRIO-A_2-1.g.vcf.gz">Run the proband through the pipeline.</li>
       </ol>
     </div>
@@ -540,14 +545,16 @@ rm -rf bam gvcf qc logs trimmed</pre>
     <tr><td><code>snakemake --dag | dot -Tpng &gt; dag.png</code></td><td>Draw the workflow</td></tr>
     <tr><td><code>snakemake --cores 1</code>, <code>-f</code></td><td>Run the pipeline; force a rule to run again</td></tr>
     <tr><td><code>bcftools merge -g REF A.g.vcf.gz B.g.vcf.gz … -Oz -o all.g.vcf.gz</code></td><td>Combine gVCFs</td></tr>
-    <tr><td><code>bcftools call -mv -f GQ</code></td><td>Genotype them together</td></tr>
+    <tr><td><code>bcftools call -mv -a GQ</code></td><td>Genotype them together</td></tr>
     <tr><td><code>bcftools annotate -a dbsnp.vcf.gz -c ID</code></td><td>Add rs numbers</td></tr>
     <tr><td><code>bcftools csq -f REF -g GENES.gff3.gz -p a</code></td><td>Predict consequences on the transcripts</td></tr>
+    <tr><td><code>bcftools +mendelian2 VCF -P FAMILY.ped --rules GRCh38</code></td><td>Count the genotypes that break Mendel's rules</td></tr>
     <tr><td><code>bcftools view -i 'GT[2]="het" &amp;&amp; GT[0]="ref" &amp;&amp; GT[1]="ref"'</code></td><td>Select by each person's genotype</td></tr>
     <tr><td><code>MIN(FMT/GQ)&gt;=20 &amp;&amp; MIN(FMT/DP)&gt;=10</code></td><td>The same quality in every person</td></tr>
     <tr><td><code>grep -w -F -f GENES.txt</code></td><td>Keep the lines that name a gene of a list</td></tr>
     <tr><td><code>samtools depth -a -r REGION A.bam B.bam C.bam</code></td><td>The depth of several people, position by position</td></tr>
     <tr><td><code>delly sr -g REF -o out.bcf A.bam B.bam C.bam</code></td><td>Call structural variants</td></tr>
+    <tr><td><code>bcftools +trio-dnm2 -P FAMILY.ped --with-pAD VCF</code></td><td>Score each site of a child as a possible de novo mutation</td></tr>
   </table>
 </section>
 

@@ -68,7 +68,7 @@
   </div>
   <div class="callout info">
     <div class="co-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>Storage</div>
-    <p>Galaxy keeps copies of its datasets, and it uncompresses the reads, so the run on the proband adds about 0.4 GB to what the site keeps in your browser. Chapter 5 shows how to free the space afterwards.</p>
+    <p>Galaxy keeps copies of its datasets, and it uncompresses the reads, so the run on the proband adds about 0.5 GB to what the site keeps in your browser. Chapter 5 shows how to free the space afterwards.</p>
   </div>
   <p>The questions are numbered QG.1 to QG.7.</p>
   <div class="name-field"><label for="studentName"><b>Your name</b> (if you want it on your downloaded answers):</label> <input id="studentName" type="text" data-student-name autocomplete="name"></div>
@@ -106,15 +106,16 @@
   <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">QG.2 and QG.3</span></div>
   <p class="lede">A Galaxy workflow is a graph: each box is a step, and each line takes a dataset from the output of one step to the input of another. The course folder has a workflow with the steps of Practicals 2 to 5, <code>~/GM5_family/galaxy/GM5_reads_to_variants.ga</code>.</p>
   <p><button class="do" type="button" data-gx-workflow="~/GM5_family/galaxy/GM5_reads_to_variants.ga">Import the workflow into Galaxy</button></p>
-  <p>The button does what <b>Workflows → Import a .ga file</b> does with a file from your computer, and opens the workflow in the editor. The four inputs are on the left. Click a step to see its settings.</p>
+  <p>The button does what <b>Workflows → Import a .ga file</b> does with a file from your computer, and opens the workflow in the editor. The four inputs are on the left. Click a step to see its settings. fastp runs twice, as in Practical 2: the first step trims the adapters, the second the low-quality ends.</p>
   <table class="table">
     <tr><th>Step</th><th>Practical</th><th>The command it runs</th></tr>
-    <tr><td>fastp</td><td>2</td><td><code>fastp … --adapter_fasta … -G -Q --cut_front … --cut_tail … --cut_right … -l 36</code></td></tr>
+    <tr><td>fastp, the first</td><td>2</td><td><code>fastp … --adapter_fasta … -G -Q -l 36</code></td></tr>
+    <tr><td>fastp, the second</td><td>2</td><td><code>fastp … -A -G -Q --cut_front … --cut_tail … --cut_right … -l 36</code></td></tr>
     <tr><td>Map with BWA-MEM</td><td>3</td><td><code>bwa mem -R '@RG…' … | samtools sort</code></td></tr>
     <tr><td>Mark duplicates</td><td>4</td><td><code>samtools collate | samtools fixmate -m | samtools sort | samtools markdup</code></td></tr>
     <tr><td>Samtools flagstat</td><td>3 and 4</td><td><code>samtools flagstat</code></td></tr>
     <tr><td>bcftools mpileup</td><td>5</td><td><code>bcftools mpileup -g 10 -a AD,DP -f … -R …</code></td></tr>
-    <tr><td>bcftools call</td><td>5</td><td><code>bcftools call -mv -f GQ</code></td></tr>
+    <tr><td>bcftools call</td><td>5</td><td><code>bcftools call -mv -a GQ</code></td></tr>
     <tr><td>bcftools filter, four times</td><td>5</td><td><code>bcftools filter -s QUAL30 -e 'QUAL&lt;30'</code>, then <code>-m+ -s DP10</code>, <code>-m+ -s MQ40</code> and <code>-m+ -s StrandBias</code></td></tr>
   </table>
   <p>The reference genome is not one of the inputs. BWA-MEM and bcftools mpileup use Galaxy's <b>built-in genome</b>, "GRCh38: the six course regions". A Galaxy server offers the genomes that its administrators have installed, with their indexes; this one has the course reference, with the indexes the terminal uses, and the alignments are moved onto the GRCh38 chromosomes in the same way.</p>
@@ -161,7 +162,7 @@
   </div>
   <div class="q" data-q="g-q4" data-label="QG.4">
     <div class="q-text">Which steps of the workflow could a Galaxy server run at the same time, and which must wait for others?</div>
-    <div class="q-model"><p>Each step waits for the steps whose outputs it takes: fastp for the reads, BWA-MEM for fastp, Mark duplicates for BWA-MEM, and so on down to the last filter. Samtools flagstat and bcftools mpileup both take the output of Mark duplicates and nothing from each other, so a server could run them at the same time, on different computers. Snakemake works out the same thing from the inputs and outputs of its rules. The Galaxy of this site, like its terminal, runs one job at a time.</p></div>
+    <div class="q-model"><p>Each step waits for the steps whose outputs it takes: the first fastp for the reads, the second fastp for the first, BWA-MEM for the second fastp, Mark duplicates for BWA-MEM, and so on down to the last filter. Samtools flagstat and bcftools mpileup both take the output of Mark duplicates and nothing from each other, so a server could run them at the same time, on different computers. Snakemake works out the same thing from the inputs and outputs of its rules. The Galaxy of this site, like its terminal, runs one job at a time.</p></div>
   </div>
 </section>
 
@@ -172,7 +173,7 @@
   <h1>Read the results, and compare them with yours</h1>
   <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">QG.5 and QG.6</span></div>
   <p class="lede">The workflow ran the programs of Practicals 2 to 5, with the same settings, on the same reads. If Galaxy really does what the commands did, its variant calls should be the same as yours.</p>
-  <p>Open fastp's HTML report (the eye of the dataset) and the statistics of Mark duplicates, and compare them with <code>fastp_trim.html</code> of Practical 2 and the duplicate statistics of Practical 4.</p>
+  <p>Open the HTML report of the second fastp step (the eye of the dataset) and the statistics of Mark duplicates, and compare them with <code>fastp_trim.html</code> of Practical 2 and the duplicate statistics of Practical 4.</p>
   <p>To compare the variants in the terminal, copy the last dataset of the workflow, the output of the fourth bcftools filter, to your files: open it in the history and click <b>copy to my files</b>. Galaxy puts the copy in <code>~/galaxy</code>, with the dataset's number and name in the file name; the first command below picks the filter dataset with the highest number. Then compare it with your file from Practical 5, leaving out the header lines, which record dates and commands:</p>
   <pre class="code" data-run="term-run">cd ~/GM5_family/work
 GX=$(ls ~/galaxy/*filter*.vcf.gz | sort -V | tail -1)
@@ -186,13 +187,14 @@ bcftools view -H TRIO-A_2-1.filtered.vcf.gz | md5sum</pre>
     <p>These commands make <code>TRIO-A_2-1.filtered.vcf.gz</code> from the proband's reads, as Practicals 2 to 5 do. They take about four minutes.</p>
     <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work
 cd ~/GM5_family/work
-fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
+fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.adapt.paired.fastq.gz -O TRIO-A_2-1_R2.adapt.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --length_required 36 -h fastp_adapt.html -j fastp_adapt.json
+fastp -i TRIO-A_2-1_R1.adapt.paired.fastq.gz -I TRIO-A_2-1_R2.adapt.paired.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz -A -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
 RGID=$(zcat TRIO-A_2-1_R1.trim.paired.fastq.gz | head -1 | cut -d: -f1,2 | tr -d @ | tr : .)
 bwa mem -t 2 -R "@RG\tID:$RGID\tSM:TRIO-A_2-1\tLB:TRIO-A_2-1_lib1\tPL:ILLUMINA\tPU:$RGID" ../reference/GRCh38_GM5.fa.gz TRIO-A_2-1_R1.trim.paired.fastq.gz TRIO-A_2-1_R2.trim.paired.fastq.gz | samtools sort -o TRIO-A_2-1.bwa.bam -
 samtools collate -O TRIO-A_2-1.bwa.bam | samtools fixmate -m - - | samtools sort - | samtools markdup - TRIO-A_2-1.dedup.bam
 samtools index TRIO-A_2-1.dedup.bam
 bcftools mpileup -g 10 -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed TRIO-A_2-1.dedup.bam -Oz -o TRIO-A_2-1.g.vcf.gz
-bcftools call -mv -f GQ -Oz -o TRIO-A_2-1.vcf.gz TRIO-A_2-1.g.vcf.gz
+bcftools call -mv -a GQ -Oz -o TRIO-A_2-1.vcf.gz TRIO-A_2-1.g.vcf.gz
 bcftools filter -s QUAL30 -e 'QUAL&lt;30' TRIO-A_2-1.vcf.gz -Ou | bcftools filter -m+ -s DP10 -e 'INFO/DP&lt;10' -Ou - | bcftools filter -m+ -s MQ40 -e 'INFO/MQ&lt;40' -Ou - | bcftools filter -m+ -s StrandBias -e 'TYPE="snp" &amp;&amp; DP4[2]+DP4[3]&gt;=4 &amp;&amp; (DP4[2]=0 || DP4[3]=0)' -Oz -o TRIO-A_2-1.filtered.vcf.gz -
 bcftools index -t TRIO-A_2-1.filtered.vcf.gz</pre>
   </details>
@@ -248,7 +250,7 @@ bcftools index -t TRIO-A_2-1.filtered.vcf.gz</pre>
 <section class="chapter optional" id="family" data-num="6" data-title="Going further" data-bench="galaxy" hidden>
   <h1>Going further</h1>
   <div class="meta-row"><span class="pill time">About 45 minutes</span><span class="pill">Optional</span><span class="pill">QG.8</span></div>
-  <p class="lede">The same workflow makes the parents' BAM files, and bcftools mpileup then calls the whole family together, as in the last part of Practical 7. This adds about 0.8 GB to what your browser keeps.</p>
+  <p class="lede">The same workflow makes the parents' BAM files, and bcftools mpileup then calls the whole family together, as in the last part of Practical 7. This adds about 1 GB to what your browser keeps, less if you free space between the runs as described below.</p>
   <p>First add the parents' reads to the history:</p>
   <p><button class="do" type="button" data-gx-upload="~/GM5_family/data/parents/TRIO-A_1-1_R1.fastq.gz,~/GM5_family/data/parents/TRIO-A_1-1_R2.fastq.gz,~/GM5_family/data/parents/TRIO-A_1-2_R1.fastq.gz,~/GM5_family/data/parents/TRIO-A_1-2_R2.fastq.gz">Add the parents' four read files to the history</button></p>
   <p>The workflow writes the read group of its BWA-MEM step into every BAM file it makes, whoever the reads come from. Before running it for a parent, open it in the editor, click the BWA-MEM step and change the read group to that parent's, as the pipeline of Practical 7 does from its <code>config.yaml</code>:</p>
@@ -258,6 +260,7 @@ bcftools index -t TRIO-A_2-1.filtered.vcf.gz</pre>
     <tr><td>the father</td><td><code>HWKJ5CCXX.8</code></td><td><code>TRIO-A_1-2</code></td><td><code>TRIO-A_1-2_lib1</code></td></tr>
   </table>
   <p>Then run the workflow with that parent's two read files as its inputs, and do the same for the other parent. Each run takes about three minutes.</p>
+  <p>Galaxy works on its datasets in your browser's memory, and on a computer with 8 GB of memory the uncompressed reads of three runs can be more than one browser tab can hold. So before each parent's run, delete what the finished runs no longer need: their reads, the outputs of both fastp steps and the BAM file of BWA-MEM. Keep the BAM files of <i>Mark duplicates</i>, the adapters and the regions, which the family call needs. Then purge the deleted datasets (⋯ at the top of the history, as in chapter 5) and reload the page.</p>
   <p>When the three runs are done, open the tool <b>bcftools mpileup</b> in the tool panel and fill in its form:</p>
   <ul>
     <li>the built-in genome, as in the workflow;</li>
@@ -265,13 +268,19 @@ bcftools index -t TRIO-A_2-1.filtered.vcf.gz</pre>
     <li>the regions, <code>regions_GRCh38.bed</code>, and <i>Add the FORMAT fields AD and DP</i> ticked; no gVCF.</li>
   </ul>
   <p>The datasets are numbered in the order they were made, so the BAM files of <i>Mark duplicates</i> come in the order of your three runs. To check which person a BAM file belongs to, open its details (ⓘ) and follow its inputs back to the reads.</p>
-  <p>Run it (it takes about two minutes), then run <b>bcftools call</b> on its output with the multiallelic caller, variant sites only, <code>GQ</code> as the format field and a compressed VCF as the output. The result is the family's VCF, with a column for each person.</p>
-  <p>Practical 7's Going further calls the family the same way in the terminal, into <code>TRIO-A.joint.vcf.gz</code>. Copy Galaxy's family VCF to your files and compare the two:</p>
+  <p>Run it (it takes about a minute), then run <b>bcftools call</b> on its output with the multiallelic caller, variant sites only, <code>GQ</code> as the format field and a compressed VCF as the output. The result is the family's VCF, with a column for each person.</p>
+  <p>Practical 7's Going further calls the family the same way in the terminal, into <code>TRIO-A.joint.vcf.gz</code>. Copy Galaxy's family VCF to your files and compare the two. The proband's reads went through the same steps in both, but the parents' did not quite: the pipeline of Practical 7 trims their reads in one fastp command, as Practical 2's note on one command or two says, and the workflow in two steps. A few reads come out differently, so the two VCFs can differ at a few sites:</p>
   <pre class="code" data-run="term-run">cd ~/GM5_family/work
 GXF=$(ls ~/galaxy/*call*.vcf.gz | sort -V | tail -1)
 bcftools query -l "$GXF"
+bcftools view -H "$GXF" | wc -l
+bcftools view -H TRIO-A.joint.vcf.gz | wc -l
 bcftools view -H "$GXF" | md5sum
-bcftools view -H TRIO-A.joint.vcf.gz | md5sum</pre>
+bcftools view -H TRIO-A.joint.vcf.gz | md5sum
+bcftools index -t -f "$GXF"
+bcftools index -t -f TRIO-A.joint.vcf.gz
+bcftools isec -n-1 "$GXF" TRIO-A.joint.vcf.gz</pre>
+  <p><code>bcftools isec -n-1</code> lists the sites that are in only one of the two files: <code>10</code> at the end of a line means only in Galaxy's, <code>01</code> only in yours. Where are they, and what kind of variants are they?</p>
   <p class="hint">If you did not make <code>TRIO-A.joint.vcf.gz</code> in Practical 7, the box in its Going further section makes it from the pipeline's BAM files.</p>
   <div class="activity">
     <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><rect x="15" y="3" width="6" height="5" rx="1"/><path d="M9 5.5h6M18 8v8M9 5.5c3 0 3 13 6 13"/></svg>The family</div>

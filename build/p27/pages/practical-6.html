@@ -29,7 +29,8 @@
     <p>These commands make <code>TRIO-A_2-1.filtered.vcf.gz</code> from the proband's reads, with the steps of Practicals 2 to 5. They take about four minutes. The proband's reads must be in <code>~/GM5_family/data/proband</code>: if they are not, add them on the <a href="index.html#reads">start page</a>.</p>
     <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work
 cd ~/GM5_family/work
-fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
+fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.adapt.paired.fastq.gz -O TRIO-A_2-1_R2.adapt.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --length_required 36 -h fastp_adapt.html -j fastp_adapt.json
+fastp -i TRIO-A_2-1_R1.adapt.paired.fastq.gz -I TRIO-A_2-1_R2.adapt.paired.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz -A -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
 RGID=$(zcat TRIO-A_2-1_R1.trim.paired.fastq.gz | head -1 | cut -d: -f1,2 | tr -d @ | tr : .)
 bwa mem -t 2 -R "@RG\tID:$RGID\tSM:TRIO-A_2-1\tLB:TRIO-A_2-1_lib1\tPL:ILLUMINA\tPU:$RGID" ../reference/GRCh38_GM5.fa.gz TRIO-A_2-1_R1.trim.paired.fastq.gz TRIO-A_2-1_R2.trim.paired.fastq.gz | samtools sort -o TRIO-A_2-1.bwa.bam -
 samtools index TRIO-A_2-1.bwa.bam
@@ -37,7 +38,7 @@ samtools collate -O TRIO-A_2-1.bwa.bam | samtools fixmate -m - - | samtools sort
 samtools index TRIO-A_2-1.dedup.bam
 bcftools mpileup -g 10 -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed TRIO-A_2-1.dedup.bam -Oz -o TRIO-A_2-1.g.vcf.gz
 bcftools index -t TRIO-A_2-1.g.vcf.gz
-bcftools call -mv -f GQ -Oz -o TRIO-A_2-1.vcf.gz TRIO-A_2-1.g.vcf.gz
+bcftools call -mv -a GQ -Oz -o TRIO-A_2-1.vcf.gz TRIO-A_2-1.g.vcf.gz
 bcftools filter -s QUAL30 -e 'QUAL&lt;30' TRIO-A_2-1.vcf.gz -Ou | bcftools filter -m+ -s DP10 -e 'INFO/DP&lt;10' -Ou - | bcftools filter -m+ -s MQ40 -e 'INFO/MQ&lt;40' -Ou - | bcftools filter -m+ -s StrandBias -e 'TYPE="snp" &amp;&amp; DP4[2]+DP4[3]&gt;=4 &amp;&amp; (DP4[2]=0 || DP4[3]=0)' -Oz -o TRIO-A_2-1.filtered.vcf.gz -
 bcftools index -t TRIO-A_2-1.filtered.vcf.gz</pre>
   </details>
@@ -236,6 +237,7 @@ grep -w -F -f ../resources/PAH_PanelApp_green_genes.txt vep_rare.tsv</pre>
     <h2 id="g-csq">Part 1: annotation without the internet</h2>
     <p><code>bcftools csq</code> predicts consequences on your own computer, from the reference and a file of gene models; nothing is sent anywhere. Practical 7 uses it for the trio. Try it on the proband's coding variants and compare its consequences with VEP's:</p>
     <pre class="code" data-run="term-run">bcftools csq -f ../reference/GRCh38_GM5.fa.gz -g ../resources/GM5_MANE_genes.gff3.gz -p a TRIO-A_2-1.coding.vcf.gz -Ou | bcftools query -f '%CHROM:%POS\t%REF\t%ALT\t%BCSQ\n' | cut -c1-150</pre>
+    <p class="hint">bcftools csq warns that it ignores some lines of the gene file, and that it suppressed more warnings like them. They concern lines without a reading-frame phase, and do not affect the results.</p>
     <p>What does csq report that VEP does too, and what does VEP give that csq cannot?</p>
 
     <h2 id="g-splice">Part 2: splicing</h2>

@@ -42,9 +42,10 @@ WB_FILES = [
     'assets/vendor/biowasm/aioli.js', 'assets/vendor/biowasm/LICENSE.txt', 'assets/vendor/biowasm/RUNTIME-PATCHES.txt',
     'assets/vendor/biowasm/execio-source.txt', 'assets/vendor/biowasm/SHA256SUMS',
 ]
-BIOWASM = ['base', 'coreutils', 'gawk', 'grep', 'sed', 'diffutils', 'htslib', 'samtools', 'bcftools', 'bwa', 'bowtie2',
-           'fastp', 'seqtk', 'mosdepth', 'bedtools', 'jq']
-GENOMICS = ['delly', 'cutadapt', 'pyodide']
+BIOWASM = ['base', 'coreutils', 'gawk', 'grep', 'sed', 'diffutils', 'bwa', 'bowtie2', 'fastp', 'seqtk', 'mosdepth',
+           'bedtools', 'jq']
+# (SAMtools, bcftools with its plugins, and HTSlib's bgzip, tabix and htsfile: 1.21, from the genomics-wasm project)
+GENOMICS = ['htslib', 'samtools', 'bcftools', 'delly', 'cutadapt', 'pyodide']
 SCRIPTS = ['config.js', 'core.js', 'icons.js', 'vfs.js', 'shell.js', 'shell-lang.js', 'tools-wasm.js', 'shell-extra.js',
            'shell-wb.js', 'terminal.js', 'gm5-term.js', 'gm5-lift.js', 'md5.js',
            '../vendor/codemirror/codemirror.js', '../vendor/codemirror/python.js', '../vendor/codemirror/r.js',
@@ -133,7 +134,8 @@ biowasm-build/                 the Biowasm recipes (scripts and patches) with wh
                                  one pinned commit
 biowasm-build-manifest.json    the list of those files, with their addresses and SHA-256
 bowtie2-build/                 how Bowtie 2 was compiled
-genomics-wasm-build/           how BWA, mosdepth, Delly and Cutadapt (with Pyodide) were compiled
+genomics-wasm-build/           how BWA, mosdepth, Delly, Cutadapt (with Pyodide), SAMtools, BCFtools and HTSlib's
+                                 bgzip, tabix and htsfile were compiled
 diffutils-build/               how diff and cmp (GNU diffutils) were compiled: patch, build script, instructions
 grep-perl-build/               how GNU grep 3.11 with PCRE2 10.42 ("grep -P") was compiled
 runtime-libraries/             the licences of the libraries that are part of every program (Emscripten's runtime,
@@ -150,7 +152,7 @@ and SHA256SUMS.
 
 def third_party():
     progs = K.third_party_rows(['| fastp |', 'Cutadapt, with', '| seqtk |', '**Bowtie 2**', '**BWA**', 'mosdepth (Nim', 'Delly (`delly`',
-                                '| SAMtools |', 'BCFtools (with', 'HTSlib utilities', '| bedtools |', '| jq |', 'GNU coreutils',
+                                'SAMtools (`samtools`)', 'BCFtools (`bcftools`', "HTSlib's programs", '| bedtools |', '| jq |', 'GNU coreutils',
                                 'GNU Awk', '**GNU grep**', 'GNU grep with PCRE2', '**GNU sed**', 'GNU diffutils', 'Biowasm base module'])
     js = K.third_party_rows(['igv.js (', 'CodeMirror 5 (', 'marked (', 'DOMPurify (', 'JSZip (', 'PDF.js (', '– with it: the Foxit',
                              'Viz.js (', '– Graphviz, compiled', '– Expat, compiled', 'pyflakes ('])
