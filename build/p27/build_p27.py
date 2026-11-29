@@ -110,9 +110,8 @@ window.MG_CONFIG = {
   storageWarnMB: 2500,
 
   /* The AI assistant (the AI tab: its chat; the agent is not on this site). Each person enters a key of their own in
-     the assistant's settings; it is kept in the browser tab, never in this file or on the server. The default model of
-     each service, as in the Bioinformatics workbench. (liveProvider is the workbench's first service; on this site the
-     settings show no service until the student chooses one.) */
+     the assistant's settings; it is kept in the browser tab, never in this file or on the server. The service offered
+     first ('gemini', 'anthropic' or 'openai') and the model of each, as in the Bioinformatics workbench: */
 __AI__
 };
 """

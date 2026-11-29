@@ -428,7 +428,6 @@
      the error messages only. Its agent, which reads files and sends what its commands print, is not on this site.
      The model is told about this site rather than the workbench. */
   const STARTERS = ['What does the output of samtools flagstat tell me?', 'Why are duplicates marked before variants are called?', 'What is the difference between a gVCF and a VCF?', 'How do I count the variants that passed every filter in a VCF file?'];
-  const NOTE_AI = 'The TRIO-A reads come from patients, and so does every file made from them. Ask about commands, error messages and methods; never paste reads, variant records or genotypes here.';
   function siteLines() {
     // (the workbench's lines on Python, R and the internet; its own lines on the terminal's programs and the files are
     // about the workbench, which has many more programs and example data)
@@ -463,41 +462,7 @@
       const r = settings0.apply(this, args);
       const cb = document.querySelector('.modal input[data-k="agentWeb"]');
       if (cb && cb.closest('label')) cb.closest('label').hidden = true;
-      // the site recommends no service: the list names each one plainly, and none is chosen until the student picks one
-      const sel = document.querySelector('.modal select[data-k="provider"]');
-      if (sel) {
-        const g = sel.querySelector('option[value="gemini"]');
-        if (g) g.textContent = 'Google Gemini';
-        const saved = MG.siteStore.get('ai:settings', null);
-        if (!(saved && saved.provider)) {
-          const none = document.createElement('option');
-          none.value = '';
-          none.textContent = 'Choose a service';
-          none.disabled = true;
-          sel.insertBefore(none, sel.firstChild);
-          none.selected = true;
-          sel.dispatchEvent(new Event('change'));
-          const box = sel.closest('.ai-set');
-          if (box)
-            box.addEventListener(
-              'click',
-              (e) => {
-                if (sel.value !== '' || !e.target.closest('[data-x="test"], [data-x="save"]')) return;
-                e.stopPropagation();
-                const out = box.querySelector('.ai-test-out');
-                if (out) out.textContent = 'Choose a service first.';
-              },
-              true
-            );
-        }
-      }
       return r;
-    };
-    // (the workbench's answer to a notebook's Explain button, when no model is connected, names one service)
-    const bubble0 = P.addBubble;
-    P.addBubble = function (role, text, ...rest) {
-      if (typeof text === 'string') text = text.replace(' (Google Gemini has a free tier)', '');
-      return bubble0.call(this, role, text, ...rest);
     };
     // what goes with a question: no output of commands or cells
     const ctx0 = P.contextFor;
@@ -527,24 +492,11 @@
       if (t) t.title = 'When you come from the Terminal: your last three commands, without what they printed';
       // (the Networks and IDE tabs of the workbench are not on this site)
       this.ctxRow.querySelectorAll('label[title^="When you come from the Networks"], label[title^="When you come from the IDE"]').forEach((l) => l.remove());
-      this.ctxRow.appendChild(h('p.ai-gm5-note', NOTE_AI));
+      const nb = this.ctxRow.querySelector('label[title^="The code cells of the notebook"]');
+      if (nb) nb.title = nb.title.replace(/\s*Not with a question from the IDE tab[^.]*\./, '');
     };
-    P.setupCard = function (tab) {
-      const b = this.addBubble(
-        'assistant',
-        [
-          '**Connect an AI model to use the assistant.** The site has no AI service of its own, so the assistant needs a key for a service that you choose.',
-          '',
-          'Click **Connect a model**, choose your service and paste your key. The assistant works with Google Gemini, Anthropic\'s Claude and services that work like OpenAI\'s, and once you choose one the settings say how to connect it. Read the terms of the service you use, in particular what it does with what you send.',
-          '',
-          'The key stays in this browser tab. It is never saved in a file, and it is sent only to the service you choose. The TRIO-A data come from patients, so never paste reads, variants or genotypes into an AI tool.'
-        ].join('\n'),
-        { intro: true, tab }
-      );
-      b.classList.add('ai-setup');
-      b.appendChild(this.setupActs());
-      return b;
-    };
+    // (the first message, the settings and the help text are the workbench's own; the questions it suggests are the
+    // course's, as the workbench's name its example files)
     P.renderSuggestions = function () {
       this.sugg.innerHTML = '';
       if (this.msgs.chat.length) return;

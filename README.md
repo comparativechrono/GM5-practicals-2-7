@@ -27,16 +27,13 @@ Every page has the same seven tabs. Chapters do not switch the tab by themselves
 
 ## The AI tab
 
-The assistant is a chat with an AI model. Each student chooses the service and connects it with a key of their own. It works with Google Gemini, Anthropic's Claude and any OpenAI-compatible service that allows requests from web pages. The site recommends none of them, and no service is selected in the AI settings until the student picks one. The key stays in the browser tab. The site has no AI service or key of its own; the default model for each service is set in `build/p27/build_p27.py`, which takes it from the workbench's `config.js`.
+The assistant is a chat with an AI model. Each student chooses the service and connects it with a key of their own. It works with Google Gemini, Anthropic's Claude and any OpenAI-compatible service that allows requests from web pages. The key stays in the browser tab. The site has no AI service or key of its own; the service it offers first and the models are set in `build/p27/build_p27.py`, which takes them from the workbench's `config.js`. The AI tab, its settings and the start page's chapter on the assistant use the workbench's own text, without the parts about what this site does not have or does not send.
 
 Because the reads and every file made from them come from patients, this site's assistant differs from the workbench's:
 
 - with a question it sends the code of the open notebook, the names of the student's files and their last three terminal commands, as the student chooses, but never what a command or a notebook cell printed (the workbench sends the end of it);
 - the workbench's agent, which runs commands itself and sends their output to the model, is switched off;
-- the model is told about this site, not the workbench, and told not to ask for the contents of the family's files;
-- the start page and the AI tab tell students not to paste reads, variant records or genotypes into it, or into any AI tool.
-
-The choice of service is left to each student. The start page and the AI tab ask students to read the terms of the service they use, in particular what it does with what is sent to it.
+- the model is told about this site, not the workbench, and told not to ask for the contents of the family's files.
 
 ## The reads are not on the site
 
