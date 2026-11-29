@@ -14,5 +14,15 @@ window.MG_CONFIG = {
   webrBase: 'https://webr.r-wasm.org/v0.6.0/',
   rRepos: ['https://repo.r-wasm.org', 'https://cran.r-universe.dev'],
   zipName: 'GM5_family-files',
-  storageWarnMB: 2500
+  afreshNote: 'the read files, your results and the datasets of your Galaxy history included',
+  storageWarnMB: 2500,
+
+  /* The AI assistant (the AI tab: its chat; the agent is not on this site). Each person enters a key of their own in
+     the assistant's settings; it is kept in the browser tab, never in this file or on the server. The service offered
+     first ('gemini', 'anthropic' or 'openai') and the model of each, as in the Bioinformatics workbench: */
+  liveProvider: 'gemini',
+  geminiModel: 'gemini-3.8-flash',
+  geminiFallbackModels: ['gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+  aiWaitSeconds: 60,
+  anthropicModel: 'claude-sonnet-5-5'
 };

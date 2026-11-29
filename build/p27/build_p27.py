@@ -4,18 +4,20 @@
     python3 build/p27/build_p27.py --workbench PATH [OUT_DIR]
 
 PATH is a copy of the Bioinformatics workbench (github.com/comparativechrono/bioinformatics-workbench), from which the
-terminal, the Files tab, the genome browser, the Databases tab, the notebooks and the programs are taken; it is only
-read. OUT_DIR is the site: by default the top of this repository. Everything in it is made afresh, except .git, build/
-and README.md.
+terminal, the notebooks, the Files tab, the genome browser, the Databases tab, Galaxy, the AI assistant and the programs
+are taken; it is only read. OUT_DIR is the site: by default the top of this repository. Everything in it is made
+afresh, except .git, build/ and README.md.
 
-The other parts come from build/kit (the GM5 kit, shared with the site of Practical 1) and this folder: pages/*.html
-(the text of each page), page-gm5.js, and course/ (the reference, its indexes, the resources and the pipeline, which go
-to ~/GM5_family in the browser). The TRIO-A reads are not part of the site: each person adds their own copies, which
-the page checks against checksums.md5.
+The other parts come from build/kit (the GM5 kit, which began as the kit of the site of Practical 1) and this folder:
+pages/*.html (the text of each page), page-gm5.js, gm5-galaxy.js (what this site's Galaxy adds), and course/ (the
+reference, its indexes, the resources, the pipeline and the Galaxy workflow, which go to ~/GM5_family in the browser).
+The TRIO-A reads are not part of the site: each person adds their own copies, which the page checks against
+checksums.md5.
 """
 import gzip
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -31,7 +33,7 @@ WB_FILES = [
     'assets/js/core.js', 'assets/js/icons.js', 'assets/js/vfs.js', 'assets/js/shell.js', 'assets/js/shell-lang.js',
     'assets/js/tools-wasm.js', 'assets/js/shell-extra.js', 'assets/js/shell-wb.js', 'assets/js/terminal.js',
     'assets/js/project.js', 'assets/js/kernels.js', 'assets/js/notebook.js', 'assets/js/pysync.js', 'assets/js/pdfview.js',
-    'assets/js/editor.js', 'assets/js/uniprot.js', 'assets/js/pdb.js', 'assets/js/apis.js', 'assets/js/igv-panel.js',
+    'assets/js/editor.js', 'assets/js/assistant.js', 'assets/js/uniprot.js', 'assets/js/pdb.js', 'assets/js/apis.js', 'assets/js/igv-panel.js',
     'assets/js/py-worker.js', 'assets/js/python-worker.mjs', 'assets/js/threads-worker.mjs',
     'assets/py/smk.py',
     'assets/css/app.css', 'assets/css/genomics.css', 'assets/css/wb.css', 'assets/css/nb-ai.css', 'assets/css/pipe.css',
@@ -49,28 +51,44 @@ SCRIPTS = ['config.js', 'core.js', 'icons.js', 'vfs.js', 'shell.js', 'shell-lang
            '../vendor/codemirror/yaml.js', '../vendor/codemirror/shell.js', '../vendor/codemirror/markdown.js',
            '../vendor/codemirror/javascript.js', '../vendor/codemirror/matchbrackets.js', '../vendor/codemirror/closebrackets.js',
            '../vendor/codemirror/comment.js', '../vendor/dompurify/purify.min.js', '../vendor/marked/marked.min.js',
-           'project.js', 'kernels.js', 'notebook.js', 'pysync.js', 'pdfview.js', 'editor.js', 'uniprot.js', 'pdb.js', 'apis.js',
-           'igv-panel.js', 'gm5-data.js', 'practical.js', 'page-gm5.js', 'app-gm5.js']
+           'project.js', 'kernels.js', 'notebook.js', 'pysync.js', 'pdfview.js', 'editor.js', 'gm5-data.js', 'gm5-cite.js',
+           'gm5-galaxy.js', 'galaxy.js', 'assistant.js', 'uniprot.js', 'pdb.js', 'apis.js', 'igv-panel.js', 'practical.js',
+           'page-gm5.js', 'app-gm5.js']
 
+# Every page has the same tabs, in the same order: the terminal and the notebook first, as they do the same work.
+TABSET = ['terminal', 'notebook', 'editor', 'igv', 'apis', 'galaxy', 'assistant']
 # (file, page id, short title, title, tabs)
 PAGES = [
-    ('index.html', 'start', 'Start here', 'GM5 Practicals 2 to 7', ['terminal', 'editor']),
-    ('practical-2.html', 'p2', 'Practical 2', 'Practical 2: quality control of the proband\'s reads', ['terminal', 'editor']),
-    ('practical-3.html', 'p3', 'Practical 3', 'Practical 3: alignment to the reference genome', ['terminal', 'editor', 'igv']),
-    ('practical-4.html', 'p4', 'Practical 4', 'Practical 4: BAM refinement, coverage and IGV', ['terminal', 'editor', 'igv', 'notebook']),
-    ('practical-5.html', 'p5', 'Practical 5', 'Practical 5: variant calling and filtering', ['terminal', 'editor', 'igv']),
-    ('practical-6.html', 'p6', 'Practical 6', 'Practical 6: annotating variants with Ensembl VEP', ['terminal', 'apis', 'editor', 'notebook']),
-    ('practical-7.html', 'p7', 'Practical 7', 'Practical 7: pipelines and trio analysis', ['terminal', 'editor', 'igv']),
+    ('index.html', 'start', 'Start here', 'GM5 Practicals 2 to 7', TABSET),
+    ('practical-2.html', 'p2', 'Practical 2', 'Practical 2: quality control of the proband\'s reads', TABSET),
+    ('practical-3.html', 'p3', 'Practical 3', 'Practical 3: alignment to the reference genome', TABSET),
+    ('practical-4.html', 'p4', 'Practical 4', 'Practical 4: BAM refinement, coverage and IGV', TABSET),
+    ('practical-5.html', 'p5', 'Practical 5', 'Practical 5: variant calling and filtering', TABSET),
+    ('practical-6.html', 'p6', 'Practical 6', 'Practical 6: annotating variants with Ensembl VEP', TABSET),
+    ('practical-7.html', 'p7', 'Practical 7', 'Practical 7: pipelines and trio analysis', TABSET),
+    ('galaxy.html', 'galaxy', 'Galaxy', 'Galaxy: the analysis as a workflow', TABSET),
 ]
-# the language of a new notebook on the pages that have the Notebook tab
-NB_LANG = {'p4': 'r', 'p6': 'python'}
+PRACTICALS = [p for p in PAGES if p[1].startswith('p')]
+# the language of each page's notebook (Practical 4 plots in R; the others use Python, or only %%bash cells)
+NB_LANG = {'p4': 'r'}
 TABS = {
     'terminal': ('terminal', 'Terminal', 'termRoot'),
+    'notebook': ('notebook', 'Notebook', 'nbRoot'),
     'editor': ('folder', 'Files', 'edRoot'),
     'igv': ('genome', 'Genome browser', 'igvRoot'),
-    'notebook': ('notebook', 'Notebook', 'nbRoot'),
     'apis': ('database', 'Databases', 'apiRoot'),
+    'galaxy': ('workflow', 'Galaxy', 'gxRoot'),
+    'assistant': ('sparkle', 'AI', 'aiRoot'),
 }
+TAB_TITLE = {'assistant': 'AI assistant'}
+
+# Galaxy's tools are defined inside galaxy.js. This site adds one line to its copy, so that gm5-galaxy.js can add the
+# course genome to the tools, the options of the course's commands, and a tool that marks duplicates (see there).
+GALAXY_HOOK = ('  const TOOL = new Map(TOOLS.map((t) => [t.id, t]));\n',
+               '  if (MG.galaxyExtend) MG.galaxyExtend(TOOLS, { L, int, shq, rgSafe, refuse, TS, DOWNLOAD_EXT }); // (GM5 sites)\n'
+               '  const TOOL = new Map(TOOLS.map((t) => [t.id, t]));\n')
+# the AI assistant's settings, taken from the workbench's config.js
+AI_KEYS = ['liveProvider', 'geminiModel', 'geminiFallbackModels', 'aiWaitSeconds', 'anthropicModel']
 
 CONFIG = """/* =====================================================================
    Settings of the GM5 Practicals 2-7 site.
@@ -88,7 +106,13 @@ window.MG_CONFIG = {
   webrBase: 'https://webr.r-wasm.org/v0.6.0/',
   rRepos: ['https://repo.r-wasm.org', 'https://cran.r-universe.dev'],
   zipName: 'GM5_family-files',
-  storageWarnMB: 2500
+  afreshNote: 'the read files, your results and the datasets of your Galaxy history included',
+  storageWarnMB: 2500,
+
+  /* The AI assistant (the AI tab: its chat; the agent is not on this site). Each person enters a key of their own in
+     the assistant's settings; it is kept in the browser tab, never in this file or on the server. The service offered
+     first ('gemini', 'anthropic' or 'openai') and the model of each, as in the Bioinformatics workbench: */
+__AI__
 };
 """
 
@@ -155,10 +179,11 @@ Every `.wasm` file also contains parts of the Emscripten runtime and its C libra
 
 ## Loaded at run time, not bundled
 
-- **Pyodide 0.29.5** (MPL 2.0), CPython 3.13 compiled to WebAssembly, is downloaded by the browser from the jsDelivr CDN (`https://cdn.jsdelivr.net/pyodide/v0.29.5/full/`) when `snakemake` first runs or a Python notebook is opened (Practical 6), and then taken from the browser's cache. CPython: PSF licence; the packages a notebook imports keep their own licences (see the [Pyodide package list](https://pyodide.org/en/stable/usage/packages-in-pyodide.html)).
-- **webR 0.6.0**, R 4.6.0 compiled to WebAssembly, is downloaded from `https://webr.r-wasm.org/v0.6.0/` when an R notebook is opened (Practical 4). The webR binaries are distributed under the GNU GPL 3 (R itself: GNU GPL 2 and 3); webR's JavaScript is MIT-licensed.
+- **Pyodide 0.29.5** (MPL 2.0), CPython 3.13 compiled to WebAssembly, is downloaded by the browser from the jsDelivr CDN (`https://cdn.jsdelivr.net/pyodide/v0.29.5/full/`) when `snakemake` first runs or a Python notebook first runs Python code, and then taken from the browser's cache. CPython: PSF licence; the packages a notebook imports keep their own licences (see the [Pyodide package list](https://pyodide.org/en/stable/usage/packages-in-pyodide.html)).
+- **webR 0.6.0**, R 4.6.0 compiled to WebAssembly, is downloaded from `https://webr.r-wasm.org/v0.6.0/` when an R notebook first runs R code (Practical 4). The webR binaries are distributed under the GNU GPL 3 (R itself: GNU GPL 2 and 3); webR's JavaScript is MIT-licensed.
 - **plotly.js 1.2.0** (MIT) is loaded by fastp's HTML reports from `cdn.plot.ly` to draw their charts.
 - The genome browser's **hosted genomes** (such as GRCh38 with its genes) are listed by the IGV team (`igv.org`), and their files come from there and from UCSC. The **Databases** tab and the `curl` commands of Practical 6 use public web services, Ensembl's REST API among them, each under its own terms of use.
+- The **AI tab** sends questions to the AI service that each person connects with a key of their own (Google Gemini, Anthropic, or a service that works like OpenAI's), under that service's terms. The site has no key and no AI service of its own.
 
 ## Re-implementations written for the workbench
 
@@ -169,7 +194,7 @@ This file contains no code from the program it imitates. Its name, options and m
 
 ## The terminal and the page
 
-The terminal, its shell, the Files tab, the genome browser panel, the Databases tab and the notebooks (`assets/js`, `assets/css`) come from the Bioinformatics workbench (comparativechrono/bioinformatics-workbench). `gm5-term.js`, `gm5-lift.js`, `md5.js`, `app-gm5.js`, `practical.js`, `page-gm5.js` and `gm5.css` were written for the GM5 sites; `practical.js` is adapted from the tutorial engine of the genomics practicals (comparativechrono/variant-practicals).
+The terminal, its shell, the notebooks, the Files tab, the genome browser panel, the Databases tab, Galaxy and the AI assistant (`assets/js`, `assets/css`) come from the Bioinformatics workbench (comparativechrono/bioinformatics-workbench). This site's copy of `galaxy.js` has one line added, which hands its list of tools to `gm5-galaxy.js`; `gm5-cite.js` holds the workbench's list of papers to cite, which Galaxy's tool forms show. `gm5-term.js`, `gm5-lift.js`, `md5.js`, `app-gm5.js`, `practical.js`, `page-gm5.js`, `gm5-galaxy.js` and `gm5.css` were written for the GM5 sites; `practical.js` is adapted from the tutorial engine of the genomics practicals (comparativechrono/variant-practicals).
 
 ## Data (`data/course/`)
 
@@ -186,6 +211,7 @@ The course files are cut down to the six regions of the practicals. The reads of
 | `resources/GM5_MANE_genes.gff3.gz`, `GM5_coding_exons.bed` | MANE Select gene models of the protein-coding genes in the regions, and the coding exons of the six genes | Ensembl release 116 | [Ensembl: no restrictions on use](https://www.ensembl.org/info/about/legal/disclaimer.html) |
 | `resources/PAH_PanelApp_green_genes.txt` | the 13 green genes of the PanelApp panel for pulmonary arterial hypertension (panel 193, version 4.15) | Genomics England PanelApp | [PanelApp terms](https://panelapp.genomicsengland.co.uk) |
 | `pipeline/Snakefile`, `config.yaml` | the pipeline of Practical 7 | written for the course and this site | as the site |
+| `galaxy/GM5_reads_to_variants.ga` | the Galaxy workflow of the Galaxy page | written for this site | as the site |
 """
 
 READS = [
@@ -220,11 +246,14 @@ def data_js(out):
                 name = dict(kv.split('=', 1) for kv in f[8].split(';') if '=' in kv).get('Name')
                 if name:
                     genes[name.upper()] = f'{f[0]}:{int(f[3]):,}-{int(f[4]):,}'
+    programs = [p for p in BIOWASM + GENOMICS if p not in ('base', 'htslib', 'pyodide')]
     return ('/* The course files of the site (data/course → ~/GM5_family), the six read files that each person adds,\n'
-            '   with their MD5 checksums, and where the genes of the six regions are (written by the build: do not edit) */\n'
+            '   with their MD5 checksums, where the genes of the six regions are, and the programs that come with the\n'
+            '   site (Galaxy offers only their tools). Written by the build: do not edit. */\n'
             f'window.GM5_COURSE = {json.dumps(course, separators=(",", ":"))};\n'
             f'window.GM5_READS = {json.dumps(reads, separators=(",", ":"))};\n'
-            f'window.GM5_GENES = {json.dumps(genes, separators=(",", ":"))};\n')
+            f'window.GM5_GENES = {json.dumps(genes, separators=(",", ":"))};\n'
+            f'window.GM5_PROGRAMS = {json.dumps(programs, separators=(",", ":"))};\n')
 
 
 def tabs_html(tabs):
@@ -232,9 +261,42 @@ def tabs_html(tabs):
     panes = []
     for k, t in enumerate(tabs):
         icon, label, root = TABS[t]
-        btn.append(f'        <button class="wb-tab{" on" if k == 0 else ""}" type="button" role="tab" data-wb="{t}" title="{label}"><!--ICON:{icon}--><span class="lbl">{label}</span><span class="dot"></span></button>')
+        btn.append(f'        <button class="wb-tab{" on" if k == 0 else ""}" type="button" role="tab" data-wb="{t}" title="{TAB_TITLE.get(t, label)}"><!--ICON:{icon}--><span class="lbl">{label}</span><span class="dot"></span></button>')
         panes.append(f'        <div class="wb-pane" data-wb="{t}"{" hidden" if k else ""}><div id="{root}"></div></div>')
     return '\n'.join(btn), '\n'.join(panes)
+
+
+def config_js():
+    """the site's config.js, with the AI assistant's settings of the workbench's config.js"""
+    src = open(os.path.join(K.WB, 'assets/js/config.js'), encoding='utf-8').read()
+    lines = []
+    for key in AI_KEYS:
+        m = re.search(rf'^\s*{key}:\s*(.+?),?\s*$', src, re.M)
+        if not m:
+            raise SystemExit(f"the workbench's config.js has no {key}")
+        lines.append(f'  {key}: {m.group(1)}')
+    return CONFIG.replace('__AI__', ',\n'.join(lines))
+
+
+def cite_js():
+    """the papers to cite, which Galaxy's tool forms show: window.WB_CITATIONS, as the workbench's page has it"""
+    page = open(os.path.join(K.WB, 'index.html'), encoding='utf-8').read()
+    m = re.search(r'^window\.WB_CITATIONS = (\{.*?\});</script>', page, re.M)
+    if not m:
+        raise SystemExit("the workbench's index.html has no window.WB_CITATIONS")
+    json.loads(m.group(1).replace('<\\/', '</'))  # (it is JSON)
+    return ('/* The papers to cite for each program, shown at the end of Galaxy\'s tool forms: taken from the Bioinformatics\n'
+            '   workbench (its build/citations.json), as its page has them. Written by the build: do not edit. */\n'
+            f'window.WB_CITATIONS = {m.group(1)};\n')
+
+
+def copy_galaxy(out):
+    """galaxy.js of the workbench, with the line that lets gm5-galaxy.js add to its tools"""
+    src = open(os.path.join(K.WB, 'assets/js/galaxy.js'), encoding='utf-8').read()
+    old, new = GALAXY_HOOK
+    if src.count(old) != 1:
+        raise SystemExit("galaxy.js has changed: the line that builds its map of tools is not there once (see GALAXY_HOOK)")
+    open(os.path.join(out, 'assets/js/galaxy.js'), 'w', encoding='utf-8').write(src.replace(old, new))
 
 
 def page(fname, pid, short, title, tabs):
@@ -246,15 +308,16 @@ def page(fname, pid, short, title, tabs):
         label = 'Start' if f == 'index.html' else s.split()[-1]
         return (f'<a class="pn-link{" on" if on else ""}" href="{f}" title="{t}"'
                 f'{" aria-current=\"page\"" if on else ""} aria-label="{t}">{label}</a>')
-    nav = link(PAGES[0][0], PAGES[0][2], 'Start here: adding the reads, and how this site differs from the course VM')
-    nav += '<span class="pn-lead">Practical</span>' + ''.join(link(f, s, t) for f, _, s, t, _ in PAGES[1:])
+    nav = link(PAGES[0][0], PAGES[0][2], 'Start here: adding the reads, the tabs, and how this site differs from the course VM')
+    nav += '<span class="pn-lead">Practical</span>' + ''.join(link(f, s, t) for f, _, s, t, _ in PRACTICALS)
+    nav += '<span class="pn-gap" aria-hidden="true"></span>' + ''.join(link(f, s, t) for f, p, s, t, _ in PAGES if p == 'galaxy')
     return f"""<!doctype html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{'GM5 Practicals 2 to 7' if pid == 'start' else 'GM5 ' + title}</title>
-<meta name="description" content="GM5 Bioinformatics: the practicals from the proband's reads to the trio analysis, in a terminal that runs in your browser, for revision after the course.">
+<meta name="description" content="GM5 Bioinformatics: the practicals from the proband's reads to the trio analysis, in a terminal, notebooks and Galaxy that run in your browser, for revision after the course.">
 <link rel="icon" href="{K.FAVICON}">
 <link rel="stylesheet" href="assets/vendor/codemirror/codemirror.css">
 <link rel="stylesheet" href="assets/css/app.css">
@@ -264,7 +327,7 @@ def page(fname, pid, short, title, tabs):
 <link rel="stylesheet" href="assets/css/wb.css">
 <link rel="stylesheet" href="assets/css/gm5.css">
 </head>
-<body class="gm5 gm5-27" data-page="{pid}" data-title="{title}" data-answers="show"{f' data-nb-lang="{NB_LANG[pid]}"' if pid in NB_LANG else ''}>
+<body class="gm5 gm5-27 has-ai" data-page="{pid}" data-title="{title}" data-answers="show" data-nb-lang="{NB_LANG.get(pid, 'python')}">
 <div class="app">
 
   <header class="topbar">
@@ -340,7 +403,10 @@ def main():
     K.copy('css/gm5.css', out, K.KIT, 'assets/css/gm5.css')
     K.copy('serve.py', out, K.KIT, 'serve.py')
     K.copy('page-gm5.js', out, HERE, 'assets/js/page-gm5.js')
-    open(os.path.join(out, 'assets/js/config.js'), 'w').write(CONFIG)
+    K.copy('gm5-galaxy.js', out, HERE, 'assets/js/gm5-galaxy.js')
+    copy_galaxy(out)
+    open(os.path.join(out, 'assets/js/gm5-cite.js'), 'w', encoding='utf-8').write(cite_js())
+    open(os.path.join(out, 'assets/js/config.js'), 'w', encoding='utf-8').write(config_js())
     shutil.copytree(COURSE, os.path.join(out, 'data/course'))
     open(os.path.join(out, 'assets/js/gm5-data.js'), 'w').write(data_js(out))
     for spec in PAGES:

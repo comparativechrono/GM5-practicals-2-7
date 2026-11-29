@@ -125,7 +125,7 @@ echo $RGID</pre>
 ls -lh TRIO-A_2-1.bwa.sam</pre>
   <div class="callout warn">
     <div class="co-t"><!--ICON:warning-->The variable lasts until you reload the page</div>
-    <p>A shell variable is forgotten when the page is reloaded or closed. If <code>echo $RGID</code> prints an empty line, run the <code>RGID=</code> command again before you align. The read group goes inside double quotes, so that the shell replaces <code>$RGID</code>, with no spaces in it.</p>
+    <p>A shell variable is forgotten when the page is reloaded or closed. If <code>echo $RGID</code> prints an empty line, run the <code>RGID=</code> command again before you align. The read group goes inside double quotes, so that the shell replaces <code>$RGID</code>, with no spaces in it. In a notebook, a variable lasts only until the end of its cell: <b>Add to notebook</b> puts the <code>RGID=</code> line at the top of the cell for you.</p>
   </div>
   <div class="activity">
     <div class="act-t"><!--ICON:terminal-->Align with BWA-MEM</div>
@@ -310,7 +310,7 @@ ls -lh</pre>
   </div>
   <div class="callout info">
     <div class="co-t"><!--ICON:info-->A first look in the genome browser</div>
-    <p>This page has a Genome browser tab. Show the BWA-MEM alignments there with <code>igv TRIO-A_2-1.bwa.bam --locus BMPR2</code>, zoom in until you see the reads, and click one of them. Practical 4 shows you round the genome browser properly.</p>
+    <p>Show the BWA-MEM alignments in the Genome browser tab with <code>igv TRIO-A_2-1.bwa.bam --locus BMPR2</code>, zoom in until you see the reads, and click one of them. Practical 4 shows you round the genome browser properly.</p>
   </div>
   <h2 id="summary">Summary</h2>
   <p>You have aligned the proband's reads with two aligners, made sorted and indexed BAM files with a read group and a full record of their making in the header, and seen why mapping rates and MAPQ values depend on the aligner and its settings. In <a href="practical-4.html">Practical 4</a> you refine <code>TRIO-A_2-1.bwa.bam</code> and check its coverage.</p>

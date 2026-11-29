@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GM5 Practical 6: annotating variants with Ensembl VEP</title>
-<meta name="description" content="GM5 Bioinformatics: the practicals from the proband's reads to the trio analysis, in a terminal that runs in your browser, for revision after the course.">
+<meta name="description" content="GM5 Bioinformatics: the practicals from the proband's reads to the trio analysis, in a terminal, notebooks and Galaxy that run in your browser, for revision after the course.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect x='4' y='4' width='120' height='120' rx='26' fill='%2320384E'/%3E%3Crect x='21' y='23' width='27' height='27' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Ccircle cx='93' cy='36.5' r='13.5' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Cpath d='M48 36.5H79.5M64 36.5V75' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Crect x='49' y='75' width='30' height='30' fill='%2362D5BD'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/vendor/codemirror/codemirror.css">
 <link rel="stylesheet" href="assets/css/app.css">
@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="assets/css/wb.css">
 <link rel="stylesheet" href="assets/css/gm5.css">
 </head>
-<body class="gm5 gm5-27" data-page="p6" data-title="Practical 6: annotating variants with Ensembl VEP" data-answers="show" data-nb-lang="python">
+<body class="gm5 gm5-27 has-ai" data-page="p6" data-title="Practical 6: annotating variants with Ensembl VEP" data-answers="show" data-nb-lang="python">
 <div class="app">
 
   <header class="topbar">
@@ -26,7 +26,7 @@
         <div class="brand-sub">Practical 6: annotating variants with Ensembl VEP</div>
       </div>
     </a>
-    <nav class="page-nav" aria-label="The practicals"><a class="pn-link" href="index.html" title="Start here: adding the reads, and how this site differs from the course VM" aria-label="Start here: adding the reads, and how this site differs from the course VM">Start</a><span class="pn-lead">Practical</span><a class="pn-link" href="practical-2.html" title="Practical 2: quality control of the proband's reads" aria-label="Practical 2: quality control of the proband's reads">2</a><a class="pn-link" href="practical-3.html" title="Practical 3: alignment to the reference genome" aria-label="Practical 3: alignment to the reference genome">3</a><a class="pn-link" href="practical-4.html" title="Practical 4: BAM refinement, coverage and IGV" aria-label="Practical 4: BAM refinement, coverage and IGV">4</a><a class="pn-link" href="practical-5.html" title="Practical 5: variant calling and filtering" aria-label="Practical 5: variant calling and filtering">5</a><a class="pn-link on" href="practical-6.html" title="Practical 6: annotating variants with Ensembl VEP" aria-current="page" aria-label="Practical 6: annotating variants with Ensembl VEP">6</a><a class="pn-link" href="practical-7.html" title="Practical 7: pipelines and trio analysis" aria-label="Practical 7: pipelines and trio analysis">7</a></nav>
+    <nav class="page-nav" aria-label="The practicals"><a class="pn-link" href="index.html" title="Start here: adding the reads, the tabs, and how this site differs from the course VM" aria-label="Start here: adding the reads, the tabs, and how this site differs from the course VM">Start</a><span class="pn-lead">Practical</span><a class="pn-link" href="practical-2.html" title="Practical 2: quality control of the proband's reads" aria-label="Practical 2: quality control of the proband's reads">2</a><a class="pn-link" href="practical-3.html" title="Practical 3: alignment to the reference genome" aria-label="Practical 3: alignment to the reference genome">3</a><a class="pn-link" href="practical-4.html" title="Practical 4: BAM refinement, coverage and IGV" aria-label="Practical 4: BAM refinement, coverage and IGV">4</a><a class="pn-link" href="practical-5.html" title="Practical 5: variant calling and filtering" aria-label="Practical 5: variant calling and filtering">5</a><a class="pn-link on" href="practical-6.html" title="Practical 6: annotating variants with Ensembl VEP" aria-current="page" aria-label="Practical 6: annotating variants with Ensembl VEP">6</a><a class="pn-link" href="practical-7.html" title="Practical 7: pipelines and trio analysis" aria-label="Practical 7: pipelines and trio analysis">7</a><span class="pn-gap" aria-hidden="true"></span><a class="pn-link" href="galaxy.html" title="Galaxy: the analysis as a workflow" aria-label="Galaxy: the analysis as a workflow">Galaxy</a></nav>
     <div class="spacer"></div>
     <div class="progress-wrap" title="Steps and questions done on this page (saved in this browser)"><span class="progress-label">0% done</span><div class="progress"><i></i></div></div>
     <span class="store-status" id="storeStatus" title="Your files are kept in this browser, on this computer"></span>
@@ -283,7 +283,7 @@ grep -w -F -f ../resources/PAH_PanelApp_green_genes.txt vep_rare.tsv</pre>
     <p>Variants near the ends of exons can change how a gene is spliced. List the proband's variants that VEP calls <code>splice_region_variant</code> or splice donor or acceptor variants, then ask VEP for their SpliceAI scores (the <code>SpliceAI=1</code> option) with the region endpoint for one variant at a time, for example <code>curl -s 'https://rest.ensembl.org/vep/human/region/2:202556360-202556360:1/T?content-type=application/json;SpliceAI=1' | jq '.[0].transcript_consequences[0].spliceai'</code> for the BMPR2 variant. The four <code>DS_</code> scores, from 0 to 1, are the probabilities that the variant creates or destroys a splice acceptor (AG, AL) or donor (DG, DL) site.</p>
 
     <h2 id="g-python">Part 3: the same in Python</h2>
-    <p>In the Databases tab, the button <b>Send to notebook</b> under an answer writes Python code that makes the same request into the Notebook tab of this page. In the notebook, you can also read your results file with Python:</p>
+    <p>In the Databases tab, the button <b>Send to notebook</b> under an answer writes Python code that makes the same request into this page's notebook, in the Notebook tab. In the notebook, you can also read your results file with Python:</p>
     <pre class="code" data-run="py">import json
 with open("vep_results.json") as fh:
     results = json.load(fh)
@@ -332,15 +332,21 @@ for v in results:
       <div class="wb-tabs" role="tablist">
         <button class="wb-tab rail-btn" type="button" id="helpRail" title="Show the instructions (Ctrl+\)" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 10l2 2-2 2"/></svg><span>Instructions</span></button>
         <button class="wb-tab on" type="button" role="tab" data-wb="terminal" title="Terminal"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg><span class="lbl">Terminal</span><span class="dot"></span></button>
-        <button class="wb-tab" type="button" role="tab" data-wb="apis" title="Databases"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="lbl">Databases</span><span class="dot"></span></button>
-        <button class="wb-tab" type="button" role="tab" data-wb="editor" title="Files"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H7l-4 9z"/><path d="M3 19l3.5-8H22l-3.5 8z"/></svg><span class="lbl">Files</span><span class="dot"></span></button>
         <button class="wb-tab" type="button" role="tab" data-wb="notebook" title="Notebook"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4"/></svg><span class="lbl">Notebook</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="editor" title="Files"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H7l-4 9z"/><path d="M3 19l3.5-8H22l-3.5 8z"/></svg><span class="lbl">Files</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="igv" title="Genome browser"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4M14 10v4M11 16v4"/></svg><span class="lbl">Genome browser</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="apis" title="Databases"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="lbl">Databases</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="galaxy" title="Galaxy"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><rect x="15" y="3" width="6" height="5" rx="1"/><path d="M9 5.5h6M18 8v8M9 5.5c3 0 3 13 6 13"/></svg><span class="lbl">Galaxy</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="assistant" title="AI assistant"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l2 5.5L19.5 10 14 12l-2 5.5L10 12l-5.5-2L10 8.5z"/><path d="M19 17l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="lbl">AI</span><span class="dot"></span></button>
       </div>
       <div class="wb-body">
         <div class="wb-pane" data-wb="terminal"><div id="termRoot"></div></div>
-        <div class="wb-pane" data-wb="apis" hidden><div id="apiRoot"></div></div>
-        <div class="wb-pane" data-wb="editor" hidden><div id="edRoot"></div></div>
         <div class="wb-pane" data-wb="notebook" hidden><div id="nbRoot"></div></div>
+        <div class="wb-pane" data-wb="editor" hidden><div id="edRoot"></div></div>
+        <div class="wb-pane" data-wb="igv" hidden><div id="igvRoot"></div></div>
+        <div class="wb-pane" data-wb="apis" hidden><div id="apiRoot"></div></div>
+        <div class="wb-pane" data-wb="galaxy" hidden><div id="gxRoot"></div></div>
+        <div class="wb-pane" data-wb="assistant" hidden><div id="aiRoot"></div></div>
       </div>
     </section>
   </div>
@@ -379,11 +385,15 @@ for v in results:
 <script src="assets/js/pysync.js"></script>
 <script src="assets/js/pdfview.js"></script>
 <script src="assets/js/editor.js"></script>
+<script src="assets/js/gm5-data.js"></script>
+<script src="assets/js/gm5-cite.js"></script>
+<script src="assets/js/gm5-galaxy.js"></script>
+<script src="assets/js/galaxy.js"></script>
+<script src="assets/js/assistant.js"></script>
 <script src="assets/js/uniprot.js"></script>
 <script src="assets/js/pdb.js"></script>
 <script src="assets/js/apis.js"></script>
 <script src="assets/js/igv-panel.js"></script>
-<script src="assets/js/gm5-data.js"></script>
 <script src="assets/js/practical.js"></script>
 <script src="assets/js/page-gm5.js"></script>
 <script src="assets/js/app-gm5.js"></script>

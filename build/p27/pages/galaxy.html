@@ -1,0 +1,269 @@
+<!-- =====================================================================
+     0 · INTRODUCTION
+     ===================================================================== -->
+<section class="chapter" id="intro" data-num="0" data-title="Introduction" data-bench="galaxy">
+  <h1>The analysis as a Galaxy workflow</h1>
+  <div class="meta-row"><span class="pill time">About an hour</span><span class="pill">Written for this site</span></div>
+  <p class="lede">Galaxy runs bioinformatics tools through forms in a web page instead of commands, and keeps a record of every step. On this page you run the steps of Practicals 2 to 5 on the proband's reads again, as one Galaxy workflow, and compare its variants with the ones you called in the terminal.</p>
+  <p>The lecture on pipelines named Galaxy as a graphical alternative to Snakemake and Nextflow. A Galaxy server, such as <a href="https://usegalaxy.org" target="_blank" rel="noopener">usegalaxy.org</a> or <a href="https://usegalaxy.eu" target="_blank" rel="noopener">usegalaxy.eu</a>, runs its jobs on its own computers, and some universities and hospitals run one of their own. The Galaxy tab of this site works in the same way, with tools, a history of datasets and workflows, but its jobs run in your browser with the programs of the terminal, and it keeps your history with your files. The course had no Galaxy session, so this page was written for the site.</p>
+
+  <h2 id="learn">What you will learn</h2>
+  <ol>
+    <li>Bring data into a Galaxy history, and read its datasets</li>
+    <li>Read a workflow in Galaxy's workflow editor, and change a step</li>
+    <li>Run a workflow and follow its jobs</li>
+    <li>Find out how each dataset was made, from Galaxy's record of tools, versions and settings</li>
+    <li>Compare the results of a workflow with those of the same commands typed in the terminal</li>
+  </ol>
+
+  <h2 id="before">Before you start</h2>
+  <p>You need the proband's reads. To compare the results in chapter 4, you also need <code>TRIO-A_2-1.filtered.vcf.gz</code> from <a href="practical-5.html#filter">Practical 5</a>; chapter 4 has the commands that make it if you have not done Practical 5.</p>
+  <div class="gm5-reads" data-who="proband"></div>
+  <div class="activity">
+    <div class="act-t"><!--ICON:check-->Ready to start</div>
+    <ol class="steps">
+      <li data-task="g-reads" data-check="reads:proband">The proband's reads are in <code>~/GM5_family/data/proband</code>.</li>
+    </ol>
+  </div>
+  <div class="callout info">
+    <div class="co-t"><!--ICON:info-->Storage</div>
+    <p>Galaxy keeps copies of its datasets, and it uncompresses the reads, so the run on the proband adds about 0.4 GB to what the site keeps in your browser. Chapter 5 shows how to free the space afterwards.</p>
+  </div>
+  <p>The questions are numbered QG.1 to QG.7.</p>
+  <div class="name-field"><label for="studentName"><b>Your name</b> (if you want it on your downloaded answers):</label> <input id="studentName" type="text" data-student-name autocomplete="name"></div>
+</section>
+
+<!-- =====================================================================
+     1 · YOUR HISTORY
+     ===================================================================== -->
+<section class="chapter" id="history" data-num="1" data-title="Your history" data-bench="galaxy" hidden>
+  <h1>Bring the data into a history</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">QG.1</span></div>
+  <p class="lede">A Galaxy history holds the datasets of an analysis, each with a number, in the order they were made. Yours starts with four: the proband's two read files, the adapter sequences and the regions of the practicals.</p>
+  <p><b>Upload Data</b>, at the top left of Galaxy, brings in files from your folders, from your computer, or as pasted text. This button uploads the four files from your course folder at once:</p>
+  <p><button class="do" type="button" data-gx-upload="~/GM5_family/data/proband/TRIO-A_2-1_R1.fastq.gz,~/GM5_family/data/proband/TRIO-A_2-1_R2.fastq.gz,~/GM5_family/resources/TruSeq3-PE-2.fa,~/GM5_family/resources/regions_GRCh38.bed">Add the four files to the history</button></p>
+  <p>Each upload is a job of its own. A dataset is grey while it waits, yellow while its job runs and green when it is ready. Galaxy uncompresses <code>.gz</code> files on the way in, so the reads become <code>TRIO-A_2-1_R1.fastq</code> and <code>TRIO-A_2-1_R2.fastq</code>.</p>
+  <p>Click the name of a dataset to open it. Galaxy shows its datatype, its size and its first lines (the <i>peek</i>), with buttons to look at the whole dataset, to download it, and to copy it to your files.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:workflow-->Your history</div>
+    <ol class="steps">
+      <li data-task="g-up" data-auto="gx:upload name~regions_GRCh38">Add the four files to your history.</li>
+      <li data-task="g-peek">Open the first read file in the history and read its peek.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="g-q1" data-label="QG.1">
+    <div class="q-text">What is the datatype of each of the four datasets? Why does Galaxy need to know it?</div>
+    <div class="q-model"><p>The reads are <code>fastqsanger</code> (FASTQ with Sanger, Phred+33, qualities), the adapters <code>fasta</code> and the regions <code>bed</code>. Galaxy uses the datatype to decide which datasets a tool's form offers for each of its inputs, and how to show a dataset. A dataset with the wrong datatype is not offered to the tools that need it, or makes them fail; you can change it in the dataset's settings on a Galaxy server.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     2 · THE WORKFLOW
+     ===================================================================== -->
+<section class="chapter" id="workflow" data-num="2" data-title="The workflow" data-bench="galaxy" hidden>
+  <h1>Look at the workflow</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">QG.2 and QG.3</span></div>
+  <p class="lede">A Galaxy workflow is a graph: each box is a step, and each line takes a dataset from the output of one step to the input of another. The course folder has a workflow with the steps of Practicals 2 to 5, <code>~/GM5_family/galaxy/GM5_reads_to_variants.ga</code>.</p>
+  <p><button class="do" type="button" data-gx-workflow="~/GM5_family/galaxy/GM5_reads_to_variants.ga">Import the workflow into Galaxy</button></p>
+  <p>The button does what <b>Workflows → Import a .ga file</b> does with a file from your computer, and opens the workflow in the editor. The four inputs are on the left. Click a step to see its settings.</p>
+  <table class="table">
+    <tr><th>Step</th><th>Practical</th><th>The command it runs</th></tr>
+    <tr><td>fastp</td><td>2</td><td><code>fastp … --adapter_fasta … -G -Q --cut_front … --cut_tail … --cut_right … -l 36</code></td></tr>
+    <tr><td>Map with BWA-MEM</td><td>3</td><td><code>bwa mem -R '@RG…' … | samtools sort</code></td></tr>
+    <tr><td>Mark duplicates</td><td>4</td><td><code>samtools collate | samtools fixmate -m | samtools sort | samtools markdup</code></td></tr>
+    <tr><td>Samtools flagstat</td><td>3 and 4</td><td><code>samtools flagstat</code></td></tr>
+    <tr><td>bcftools mpileup</td><td>5</td><td><code>bcftools mpileup -g 10 -a AD,DP -f … -R …</code></td></tr>
+    <tr><td>bcftools call</td><td>5</td><td><code>bcftools call -mv -f GQ</code></td></tr>
+    <tr><td>bcftools filter, four times</td><td>5</td><td><code>bcftools filter -s QUAL30 -e 'QUAL&lt;30'</code>, then <code>-m+ -s DP10</code>, <code>-m+ -s MQ40</code> and <code>-m+ -s StrandBias</code></td></tr>
+  </table>
+  <p>The reference genome is not one of the inputs. BWA-MEM and bcftools mpileup use Galaxy's <b>built-in genome</b>, "GRCh38: the six course regions". A Galaxy server offers the genomes that its administrators have installed, with their indexes; this one has the course reference, with the indexes the terminal uses, and the alignments are moved onto the GRCh38 chromosomes in the same way.</p>
+  <p>Most steps are tools that a Galaxy server has too, with the same names. <b>Mark duplicates</b> is this site's own: it runs the four commands of Practical 4 as one job, where a server would use Picard's MarkDuplicates or several samtools tools.</p>
+  <p>One thing is missing before the workflow can run. The BWA-MEM step writes the read group of Practical 3 into the BAM file, and its sample (SM), library (LB) and platform (PL) are filled in, but its identifier (ID) and platform unit (PU) are empty: they are the flowcell and lane of the reads, which you found in Q2.3. Click the BWA-MEM step (scroll the editor to the right to find it) and type them in, joined by a dot as in Practical 3. Galaxy keeps the change in the workflow.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:workflow-->The workflow</div>
+    <ol class="steps">
+      <li data-task="g-import" data-auto="gx:editor name~GM5">Import the workflow and open it in the editor.</li>
+      <li data-task="g-bwa" data-auto="gx:step tool=bwa_mem">Click the BWA-MEM step and find its read group.</li>
+      <li data-task="g-rg" data-auto="gx:param tool=bwa_mem name=rg_pu">Fill in the read group's ID and PU.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="g-q2" data-label="QG.2">
+    <div class="q-text">Which settings of the BWA-MEM step make its read group? Where did Practical 3 find the values of ID and PU?</div>
+    <div class="q-model"><p>The read group identifier (ID), the sample name (SM), the library (LB), the platform (PL) and the platform unit (PU), as in the <code>-R '@RG…'</code> of Practical 3. ID and PU are the flowcell and lane, which Practical 3 read from the first read name into the variable RGID. A workflow keeps the values that are typed into its steps, so it writes the same read group whatever reads it is given: chapter 6 changes it for the parents.</p></div>
+  </div>
+  <div class="q" data-q="g-q3" data-label="QG.3">
+    <div class="q-text">Each of the four filter steps puts a name in the FILTER column of the records that fail. Which setting makes the second, third and fourth add their names to those already there, as <code>-m+</code> does in Practical 5?</div>
+    <div class="q-model"><p><i>Sites that already have filters: add to the filters already there (-m +)</i>. The first filter replaces the FILTER column of the records that fail with its own name, and leaves PASS on the others; each later one adds its name, so a record that fails two filters has both names, separated by a semicolon.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     3 · RUN IT
+     ===================================================================== -->
+<section class="chapter" id="run" data-num="3" data-title="Run it" data-bench="galaxy" hidden>
+  <h1>Run the workflow</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">QG.4</span></div>
+  <p class="lede">Running a workflow sends each of its steps to Galaxy as a job, with the outputs of one job as the inputs of the next. Galaxy calls one run of a workflow an <i>invocation</i>.</p>
+  <ol>
+    <li>Check that the BWA-MEM step has the read group's ID and PU (chapter 2). Without them, its job stops with a message, and the steps after it do not run.</li>
+    <li>Click <b>Run</b>, in the editor or in the list of <b>Workflows</b>.</li>
+    <li>Galaxy asks for a dataset for each input and guesses from their names. Check that <i>Forward reads (R1)</i> is <code>TRIO-A_2-1_R1.fastq</code>, <i>Reverse reads (R2)</i> is <code>TRIO-A_2-1_R2.fastq</code>, <i>Adapter sequences</i> is <code>TruSeq3-PE-2.fa</code> and <i>Regions</i> is <code>regions_GRCh38.bed</code>.</li>
+    <li>Click <b>Run workflow</b>.</li>
+  </ol>
+  <p>The invocation shows each step with its state, and the new datasets appear at the top of the history as their jobs run, one after another. The run takes about three minutes, about as long as the same commands in the terminal.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:play-->Run</div>
+    <ol class="steps">
+      <li data-task="g-run" data-auto="gx:invoked workflow~GM5">Run the workflow on the proband's reads.</li>
+      <li data-task="g-done" data-auto="gx:invocation ok=true">Wait until every step is green.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="g-q4" data-label="QG.4">
+    <div class="q-text">Which steps of the workflow could a Galaxy server run at the same time, and which must wait for others?</div>
+    <div class="q-model"><p>Each step waits for the steps whose outputs it takes: fastp for the reads, BWA-MEM for fastp, Mark duplicates for BWA-MEM, and so on down to the last filter. Samtools flagstat and bcftools mpileup both take the output of Mark duplicates and nothing from each other, so a server could run them at the same time, on different computers. Snakemake works out the same thing from the inputs and outputs of its rules. The Galaxy of this site, like its terminal, runs one job at a time.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     4 · THE RESULTS
+     ===================================================================== -->
+<section class="chapter" id="results" data-num="4" data-title="The results" data-bench="galaxy" hidden>
+  <h1>Read the results, and compare them with yours</h1>
+  <div class="meta-row"><span class="pill time">About 15 minutes</span><span class="pill">QG.5 and QG.6</span></div>
+  <p class="lede">The workflow ran the programs of Practicals 2 to 5, with the same settings, on the same reads. If Galaxy really does what the commands did, its variant calls should be the same as yours.</p>
+  <p>Open fastp's HTML report (the eye of the dataset) and the statistics of Mark duplicates, and compare them with <code>fastp_trim.html</code> of Practical 2 and the duplicate statistics of Practical 4.</p>
+  <p>To compare the variants in the terminal, copy the last dataset of the workflow, the output of the fourth bcftools filter, to your files: open it in the history and click <b>copy to my files</b>. Galaxy puts the copy in <code>~/galaxy</code>, with the dataset's number and name in the file name; the first command below picks the filter dataset with the highest number. Then compare it with your file from Practical 5, leaving out the header lines, which record dates and commands:</p>
+  <pre class="code" data-run="term-run">cd ~/GM5_family/work
+GX=$(ls ~/galaxy/*filter*.vcf.gz | sort -V | tail -1)
+echo "$GX"
+bcftools view -H -f PASS "$GX" | wc -l
+bcftools view -H -f PASS TRIO-A_2-1.filtered.vcf.gz | wc -l
+bcftools view -H "$GX" | md5sum
+bcftools view -H TRIO-A_2-1.filtered.vcf.gz | md5sum</pre>
+  <details class="catchup">
+    <summary>If you have not done Practical 5</summary>
+    <p>These commands make <code>TRIO-A_2-1.filtered.vcf.gz</code> from the proband's reads, as Practicals 2 to 5 do. They take about four minutes.</p>
+    <pre class="code" data-run="term-run">mkdir -p ~/GM5_family/work
+cd ~/GM5_family/work
+fastp -i ../data/proband/TRIO-A_2-1_R1.fastq.gz -I ../data/proband/TRIO-A_2-1_R2.fastq.gz -o TRIO-A_2-1_R1.trim.paired.fastq.gz -O TRIO-A_2-1_R2.trim.paired.fastq.gz --adapter_fasta ../resources/TruSeq3-PE-2.fa -G -Q --cut_front --cut_front_window_size 1 --cut_front_mean_quality 3 --cut_tail --cut_tail_window_size 1 --cut_tail_mean_quality 3 --cut_right --cut_right_window_size 4 --cut_right_mean_quality 15 --length_required 36 -h fastp_trim.html -j fastp_trim.json
+RGID=$(zcat TRIO-A_2-1_R1.trim.paired.fastq.gz | head -1 | cut -d: -f1,2 | tr -d @ | tr : .)
+bwa mem -t 2 -R "@RG\tID:$RGID\tSM:TRIO-A_2-1\tLB:TRIO-A_2-1_lib1\tPL:ILLUMINA\tPU:$RGID" ../reference/GRCh38_GM5.fa.gz TRIO-A_2-1_R1.trim.paired.fastq.gz TRIO-A_2-1_R2.trim.paired.fastq.gz | samtools sort -o TRIO-A_2-1.bwa.bam -
+samtools collate -O TRIO-A_2-1.bwa.bam | samtools fixmate -m - - | samtools sort - | samtools markdup - TRIO-A_2-1.dedup.bam
+samtools index TRIO-A_2-1.dedup.bam
+bcftools mpileup -g 10 -a AD,DP -f ../reference/GRCh38_GM5.fa.gz -R ../resources/regions_GRCh38.bed TRIO-A_2-1.dedup.bam -Oz -o TRIO-A_2-1.g.vcf.gz
+bcftools call -mv -f GQ -Oz -o TRIO-A_2-1.vcf.gz TRIO-A_2-1.g.vcf.gz
+bcftools filter -s QUAL30 -e 'QUAL&lt;30' TRIO-A_2-1.vcf.gz -Ou | bcftools filter -m+ -s DP10 -e 'INFO/DP&lt;10' -Ou - | bcftools filter -m+ -s MQ40 -e 'INFO/MQ&lt;40' -Ou - | bcftools filter -m+ -s StrandBias -e 'TYPE="snp" &amp;&amp; DP4[2]+DP4[3]&gt;=4 &amp;&amp; (DP4[2]=0 || DP4[3]=0)' -Oz -o TRIO-A_2-1.filtered.vcf.gz -
+bcftools index -t TRIO-A_2-1.filtered.vcf.gz</pre>
+  </details>
+  <div class="activity">
+    <div class="act-t"><!--ICON:terminal-->Compare</div>
+    <ol class="steps">
+      <li data-task="g-copy" data-auto="gx:copy tool=bcftools_filter">Copy the workflow's last VCF to your files.</li>
+      <li data-task="g-cmp" data-auto="term:command line~md5sum line~$GX code=0">Compare it with your VCF from Practical 5.</li>
+      <li data-task="g-det" data-auto="gx:details tool=bwa_mem">Open the details (ⓘ) of the BWA-MEM dataset.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="g-q5" data-label="QG.5">
+    <div class="q-text">Are the two call sets the same? What does this tell you about running an analysis in Galaxy rather than typing its commands?</div>
+    <div class="q-model"><p>If the counts and the two checksums agree, the records are identical, one for one. The same programs, in the same versions and with the same settings, give the same results on the same data, whether a person types the commands or Galaxy runs them. Only the header lines differ: they record the commands and the dates, which is why the comparison leaves them out with <code>-H</code>.</p><p>If they differ, find the step whose settings differ: the details of each dataset give the command line of its job, which you can compare with the commands of the practicals.</p></div>
+  </div>
+  <div class="q" data-q="g-q6" data-label="QG.6">
+    <div class="q-text">Open the details (ⓘ) of the BWA-MEM dataset. What does Galaxy record about how it was made? Why does that matter in a diagnostic laboratory?</div>
+    <div class="q-model"><p>The tool and its version, the versions of the programs it needed, the command line, every setting, the input datasets and when the job ran. This record, the dataset's provenance, lets anyone see exactly how a result was made and repeat it. An accredited laboratory has to be able to show how every result was produced, and with which versions of its software; a workflow system keeps that record for you, where commands typed by hand keep it only if you do.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     5 · KEEP AND SHARE
+     ===================================================================== -->
+<section class="chapter" id="keep" data-num="5" data-title="Keep and share" data-bench="galaxy" hidden>
+  <h1>Keep, reuse and share a workflow</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span><span class="pill">QG.7</span></div>
+  <p class="lede">A workflow is a file that can go from one Galaxy to another, and a history can become a list of commands. Both make an analysis easy to run again, and to check.</p>
+  <ul>
+    <li>In <b>Workflows</b>, <b>.ga</b> downloads a workflow as a Galaxy workflow file, and <b>to my files</b> keeps it in <code>~/galaxy/workflows</code>. Another Galaxy imports it, if it has the same tools and genome: on a server you would change the Mark duplicates step and the built-in genome, which are this site's own.</li>
+    <li><b>Extract workflow</b>, at the top of the history, turns the jobs of the history into a new workflow. Many workflows begin like this: you do an analysis once, step by step, and then extract it to run again.</li>
+    <li>⋯ at the top of the history opens the whole history as a notebook, with each job as a <code>%%bash</code> cell that repeats it in the terminal's programs.</li>
+  </ul>
+  <div class="activity">
+    <div class="act-t"><!--ICON:workflow-->Keep</div>
+    <ol class="steps">
+      <li data-task="g-save" data-auto="gx:export to=files">Keep the workflow in your files.</li>
+      <li data-task="g-nb" data-auto="nb:open path~/notebooks/galaxy-">Open the history as a notebook, and find the command of the BWA-MEM job.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="g-q7" data-label="QG.7">
+    <div class="q-text">You have now run the same analysis by typing commands, with Snakemake (Practical 7) and with Galaxy. When would you choose each?</div>
+    <div class="q-model"><p>Typing commands suits learning, exploring and one-off questions, but keeps no record unless you write one. Snakemake suits a pipeline that runs many times, on many samples or on a cluster: the Snakefile is a text file that can be versioned, reviewed and tested, and Snakemake reruns only what has changed. Galaxy suits people who do not use the command line, and shared servers where tools and genomes are installed once for everyone; it records the provenance of every dataset itself, and a workflow can be built and run without writing code. All three run the same programs, so they can give the same results.</p></div>
+  </div>
+
+  <h2 id="space">Free the space</h2>
+  <p>Galaxy's datasets take space in your browser: the reads it uncompressed, the trimmed reads and the BAM files are the largest. When you no longer need them, delete them with the x of each dataset, then use ⋯ at the top of the history and <b>Purge deleted datasets</b>, which removes their files. <b>Start a new history</b>, in the same menu, removes all the datasets at once. Your workflows stay, and so do the files you copied to <code>~/galaxy</code>.</p>
+</section>
+
+<!-- =====================================================================
+     6 · GOING FURTHER: THE FAMILY
+     ===================================================================== -->
+<section class="chapter optional" id="family" data-num="6" data-title="Going further" data-bench="galaxy" hidden>
+  <h1>Going further</h1>
+  <div class="meta-row"><span class="pill time">About 45 minutes</span><span class="pill">Optional</span><span class="pill">QG.8</span></div>
+  <p class="lede">The same workflow makes the parents' BAM files, and bcftools mpileup then calls the whole family together, as in the last part of Practical 7. This adds about 0.8 GB to what your browser keeps.</p>
+  <p>First add the parents' reads to the history:</p>
+  <p><button class="do" type="button" data-gx-upload="~/GM5_family/data/parents/TRIO-A_1-1_R1.fastq.gz,~/GM5_family/data/parents/TRIO-A_1-1_R2.fastq.gz,~/GM5_family/data/parents/TRIO-A_1-2_R1.fastq.gz,~/GM5_family/data/parents/TRIO-A_1-2_R2.fastq.gz">Add the parents' four read files to the history</button></p>
+  <p>The workflow writes the read group of its BWA-MEM step into every BAM file it makes, whoever the reads come from. Before running it for a parent, open it in the editor, click the BWA-MEM step and change the read group to that parent's, as the pipeline of Practical 7 does from its <code>config.yaml</code>:</p>
+  <table class="table">
+    <tr><th>Person</th><th>ID and PU</th><th>SM</th><th>LB</th></tr>
+    <tr><td>the mother</td><td><code>HWKJ5CCXX.7</code></td><td><code>TRIO-A_1-1</code></td><td><code>TRIO-A_1-1_lib1</code></td></tr>
+    <tr><td>the father</td><td><code>HWKJ5CCXX.8</code></td><td><code>TRIO-A_1-2</code></td><td><code>TRIO-A_1-2_lib1</code></td></tr>
+  </table>
+  <p>Then run the workflow with that parent's two read files as its inputs, and do the same for the other parent. Each run takes about three minutes.</p>
+  <p>When the three runs are done, open the tool <b>bcftools mpileup</b> in the tool panel and fill in its form:</p>
+  <ul>
+    <li>the built-in genome, as in the workflow;</li>
+    <li>for <i>Input BAM/CRAM</i>, the mother's BAM from <i>Mark duplicates</i>; for the second BAM file, the father's; for the third, the proband's, in the order of Practical 7;</li>
+    <li>the regions, <code>regions_GRCh38.bed</code>, and <i>Add the FORMAT fields AD and DP</i> ticked; no gVCF.</li>
+  </ul>
+  <p>The datasets are numbered in the order they were made, so the BAM files of <i>Mark duplicates</i> come in the order of your three runs. To check which person a BAM file belongs to, open its details (ⓘ) and follow its inputs back to the reads.</p>
+  <p>Run it (it takes about two minutes), then run <b>bcftools call</b> on its output with the multiallelic caller, variant sites only, <code>GQ</code> as the format field and a compressed VCF as the output. The result is the family's VCF, with a column for each person.</p>
+  <p>Practical 7's Going further calls the family the same way in the terminal, into <code>TRIO-A.joint.vcf.gz</code>. Copy Galaxy's family VCF to your files and compare the two:</p>
+  <pre class="code" data-run="term-run">cd ~/GM5_family/work
+GXF=$(ls ~/galaxy/*call*.vcf.gz | sort -V | tail -1)
+bcftools query -l "$GXF"
+bcftools view -H "$GXF" | md5sum
+bcftools view -H TRIO-A.joint.vcf.gz | md5sum</pre>
+  <p class="hint">If you did not make <code>TRIO-A.joint.vcf.gz</code> in Practical 7, the box in its Going further section makes it from the pipeline's BAM files.</p>
+  <div class="activity">
+    <div class="act-t"><!--ICON:workflow-->The family</div>
+    <ol class="steps">
+      <li data-task="g-f-up" data-auto="gx:upload name~TRIO-A_1-2_R2">Add the parents' reads to the history.</li>
+      <li data-task="g-f-rg" data-auto="gx:param tool=bwa_mem name=rg_sm">Change the read group of the BWA-MEM step for a parent.</li>
+      <li data-task="g-f-call" data-auto="gx:job tool=bcftools_call state=ok">Call the three people together.</li>
+      <li data-task="g-f-cmp" data-auto="term:command line~md5sum line~$GXF code=0">Compare the result with the family VCF of Practical 7.</li>
+    </ol>
+  </div>
+  <div class="q" data-q="g-q8" data-label="QG.8">
+    <div class="q-text">Why must the three BAM files have read groups that name different samples before bcftools mpileup reads them together?</div>
+    <div class="q-model"><p>mpileup makes one genotype column for each sample, and it knows the samples by the SM of the read groups in the BAM files. If all three files said <code>SM:TRIO-A_2-1</code>, mpileup would take their reads as one person's, pool them, and write a single column: the family's genotypes would be lost. <code>bcftools query -l</code> lists the samples of a VCF, so it shows at once whether the read groups were right.</p></div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     ★ · GALAXY'S WORDS
+     ===================================================================== -->
+<section class="chapter" id="words" data-num="★" data-title="Galaxy's words" data-bench="galaxy" hidden>
+  <h1>Galaxy's words</h1>
+  <p class="lede">The words that Galaxy uses, in one place.</p>
+  <table class="table">
+    <tr><th>Word</th><th>What it means</th></tr>
+    <tr><td>history</td><td>the datasets of an analysis, numbered in the order they were made</td></tr>
+    <tr><td>dataset</td><td>one file in a history, with its datatype and the record of how it was made</td></tr>
+    <tr><td>datatype</td><td>the format of a dataset (fastqsanger, bam, vcf_bgzip …), which decides the tools that take it</td></tr>
+    <tr><td>tool</td><td>a program with a form: its inputs are datasets, its settings are the fields of the form</td></tr>
+    <tr><td>job</td><td>one run of a tool</td></tr>
+    <tr><td>built-in genome</td><td>a reference genome, with its indexes, that a Galaxy server's administrators installed</td></tr>
+    <tr><td>workflow</td><td>steps connected by the datasets that pass between them, to run again on new data</td></tr>
+    <tr><td>invocation</td><td>one run of a workflow</td></tr>
+    <tr><td><code>.ga</code> file</td><td>a workflow as a file, to share or to import into another Galaxy</td></tr>
+    <tr><td>dataset details (ⓘ)</td><td>how a dataset was made: the tool, its version, the command line and the settings</td></tr>
+  </table>
+</section>

@@ -3,15 +3,24 @@
    commands of these pages.
 
    ~/GM5_family is laid out as on the course VMs. The reference, its
-   indexes, the resources and the pipeline come with the site (they are
-   files of the site, fetched when a program reads them). The six FASTQ
-   files of the TRIO-A family are not on the site: each person adds the
-   copies they were given, and the page checks them against the course's
-   MD5 checksums before putting them in data/proband and data/parents.
-   Everything is kept in this browser; nothing is uploaded anywhere.
+   indexes, the resources, the pipeline and the Galaxy workflow come with
+   the site (they are files of the site, fetched when a program reads
+   them). The six FASTQ files of the TRIO-A family are not on the site:
+   each person adds the copies they were given, and the page checks them
+   against the course's MD5 checksums before putting them in data/proband
+   and data/parents. Everything is kept in this browser; nothing is
+   uploaded anywhere.
 
    All the pages of the site share one set of files (the same storePrefix):
-   what Practical 2 makes is there in Practical 3.
+   what Practical 2 makes is there in Practical 3. They share Galaxy's
+   history and workflows and the AI assistant's settings too.
+
+   Every page has the same tabs. The terminal and a notebook do the same
+   work: each page has a notebook of its own in ~/GM5_family/work, whose
+   %%bash cells run the practical's commands. The AI tab is the
+   workbench's assistant without its agent, and what it sends with a
+   question never includes what a command or a cell printed: the files
+   come from patients.
    ===================================================================== */
 (function () {
   'use strict';
@@ -53,13 +62,21 @@
     }
   });
 
+  /* Galaxy's history and workflows, and the AI assistant's settings, are the same on every page: MG.store keeps
+     these keys for the whole site (MG.siteStore), not for one page */
+  const SITE_KEYS = new Set(['galaxy', 'galaxy:history', 'ai:settings', 'ai:context']);
+  ['get', 'set', 'remove'].forEach((m) => {
+    const f0 = store[m].bind(store);
+    store[m] = (key, ...rest) => (SITE_KEYS.has(key) ? MG.siteStore[m](key, ...rest) : f0(key, ...rest));
+  });
+
   /* ------------------------------------------------------------------
      the course folder
      ------------------------------------------------------------------ */
   /** the site's course files that are missing from ~/GM5_family are put back (as they come with the site) */
   function ensureCourse(fs) {
     let n = 0;
-    for (const d of ['data/proband', 'data/parents', 'reference', 'resources', 'pipeline']) fs.mkdirp(FAM + '/' + d);
+    for (const d of ['data/proband', 'data/parents', 'reference', 'resources', 'pipeline', 'galaxy']) fs.mkdirp(FAM + '/' + d);
     for (const f of COURSE) {
       const path = FAM + '/' + f.p;
       if (fs.exists(path)) continue;
@@ -71,9 +88,11 @@
   }
   MG.gm5.ensureCourse = () => ensureCourse(MG.app.fs);
 
+  MG.app.PROJECT = HOME; // (Galaxy and the assistant save things relative to this)
   async function setupFs() {
     const fs = new MG.VFS(HOME);
-    await MG.project.restore(fs, [HOME]);
+    // (what the browser keeps: the home folder, and the datasets of Galaxy's history in /galaxy)
+    await MG.project.restore(fs, [HOME, '/galaxy']);
     fs.cwd = fs.isDir(FAM + '/work') ? FAM + '/work' : HOME;
     MG.project.watch(fs);
     ensureCourse(fs);
@@ -205,19 +224,6 @@
   };
   if (B.open) ['firefox', 'eog', 'evince', 'display', 'google-chrome', 'chromium'].forEach((n) => (B[n] = openIn));
 
-  /* igv: the genome browser is on the pages of Practicals 3, 4, 5 and 7 */
-  const igv0 = B.igv;
-  if (igv0) {
-    B.igv = (ctx) => {
-      if (!$('.wb-pane[data-wb="igv"]') && !ctx.args.some((a) => a === '--help' || a === '-h')) {
-        ctx.err('igv: this page has no genome browser\n');
-        ctx.io.note('The pages of Practicals 3, 4, 5 and 7 have a Genome browser tab. Your files are the same on every page of the site, so open one of those pages and run the command there.');
-        return 1;
-      }
-      return igv0(ctx);
-    };
-  }
-
   /* the programs of this site */
   B.help = (ctx) => {
     const v = (MG.wasm && MG.wasm.versions) || {};
@@ -251,6 +257,8 @@
         'The GNU text tools: cat less more head tail wc sort uniq cut paste tr grep sed awk diff zcat gzip …',
         'Files: ls cd pwd mkdir cp mv rm touch tree find du chmod ln, and nano FILE to edit a file.',
         'Keys: Tab completes a name, ↑ and ↓ bring back earlier commands, Ctrl+C stops a command, Ctrl+L clears.',
+        '',
+        'The same programs run in a notebook (the Notebook tab), in a cell whose first line is %%bash, and in Galaxy.',
         ''
       ].join('\n')
     );
@@ -267,7 +275,6 @@
       fs,
       hostname: CFG.hostname || 'gm5',
       env: {},
-      askAI: false,
       welcome: 'This is a Linux terminal (bash) running in your browser, with the programs of the practicals. Your course folder is ~/GM5_family, and your working folder ~/GM5_family/work. Type  help  for the programs.'
     });
     MG.project.persist();
@@ -343,8 +350,18 @@
     notebook: async (pane) => {
       MG.app.nbApp = new MG.NotebookApp(pane.querySelector('#nbRoot'), { fs: MG.app.fs, dir: FAM + '/work' });
       const last = store.get('nbOpen', null);
-      if (last && MG.app.fs.exists(last)) await MG.app.nbApp.open(last);
-      else await MG.app.nbApp.newNotebook(document.body.dataset.nbLang === 'python' ? 'python' : 'r');
+      // (Python or R starts when a cell of its language runs: %%bash cells do not need it)
+      await MG.app.nbApp.open(last && MG.app.fs.exists(last) ? last : pageNotebook(), { noStart: true });
+    },
+    galaxy: (pane) => {
+      patchGalaxy();
+      MG.app.galaxy = new MG.GalaxyApp(pane.querySelector('#gxRoot'), { fs: MG.app.fs });
+    },
+    assistant: (pane) => {
+      patchAssistant();
+      const A = (MG.app.ai = new MG.Assistant(pane.querySelector('#aiRoot'), { notebook: MG.app.nbApp }));
+      // (the Notebook tab may be made after the assistant: the assistant looks for it each time)
+      Object.defineProperty(A, 'nb', { get: () => MG.app.nbApp, configurable: true });
     }
   };
   MG.page.shown = {
@@ -353,11 +370,244 @@
     },
     editor: () => MG.app.editor && MG.app.editor.shown && MG.app.editor.shown(),
     igv: () => MG.app.igv && MG.app.igv.shown && MG.app.igv.shown(),
-    notebook: () => MG.app.nbApp && MG.app.nbApp.shown()
+    notebook: () => MG.app.nbApp && MG.app.nbApp.shown(),
+    galaxy: () => MG.app.galaxy && MG.app.galaxy.shown && MG.app.galaxy.shown()
   };
   MG.page.beforeReset = async () => {
     store.remove('termHistory');
     store.remove('nbOpen');
+    // (Galaxy's datasets go with the files; its workflows stay, as the answers do)
+    store.remove('galaxy:history');
+  };
+
+  /* ------------------------------------------------------------------
+     each page's notebook
+     ------------------------------------------------------------------ */
+  /* ~/GM5_family/work/practical-N.ipynb (start.ipynb on the start page, galaxy.ipynb on the Galaxy page), made the
+     first time the Notebook tab opens on the page. Its cells run in its folder, ~/GM5_family/work, where the
+     practicals run their commands. */
+  const PAGE = document.body.dataset.page || 'page';
+  const NB_STEM = /^p\d$/.test(PAGE) ? 'practical-' + PAGE.slice(1) : PAGE;
+  function pageNotebook() {
+    const fs = MG.app.fs;
+    const path = `${FAM}/work/${NB_STEM}.ipynb`;
+    if (fs.exists(path)) return path;
+    const lang = document.body.dataset.nbLang === 'r' ? 'r' : 'python';
+    const intro = [
+      `# ${document.body.dataset.title || 'GM5'}`,
+      '',
+      'This notebook is yours, for this page. It is kept with your files, in `~/GM5_family/work`.',
+      '',
+      'A cell whose first line is `%%bash` runs terminal commands, so you can do the practical here instead of in the Terminal tab. **Add to notebook** under a box of commands in the instructions puts the commands into a new cell; Shift+Enter runs the cell.',
+      '',
+      `Each cell starts in the notebook's folder, \`~/GM5_family/work\`, as if it began with \`cd ~/GM5_family/work\`. Other cells are ${lang === 'r' ? 'R' : 'Python'}, which is downloaded the first time such a cell runs.`
+    ].join('\n');
+    fs.mkdirp(MG.path.dirname(path));
+    fs.writeText(path, JSON.stringify(MG.nbformat.make(lang, [{ type: 'markdown', source: intro }, { type: 'code', source: '%%bash\npwd\nls' }]), null, 1));
+    return path;
+  }
+
+  /* The notebooks' help buttons open the workbench's help pages, which this site does not have: a few words instead */
+  const HELP = {
+    'h-notebook': ['Notebooks', '<p>A notebook is a list of cells. A code cell runs with Shift+Enter, and what it prints appears under it; a text cell holds notes, written in Markdown. The notebook is saved as you work, as an .ipynb file among your files, and ⋯ downloads it.</p><p>A cell whose first line is <code>%%bash</code> runs terminal commands, with the programs of the Terminal tab, in the notebook\'s folder. The other cells run Python or R, which the page downloads the first time such a cell runs.</p>'],
+    'h-python': ['Python here', '<p>Python 3.13 (Pyodide) runs in your browser. The page downloads it the first time a Python cell runs and the browser keeps it, so later it starts in a few seconds. numpy, pandas and matplotlib load when a cell imports them, and <code>%pip install NAME</code> adds other packages.</p><p>Python cannot start the programs of the terminal itself: put the commands in a <code>%%bash</code> cell, or after <code>!</code> in a Python cell.</p>'],
+    'h-r': ['R here', '<p>R 4.6 (webR) runs in your browser. The page downloads it the first time an R cell runs and the browser keeps it; <code>library(NAME)</code> downloads a package the first time it is used.</p><p>R cannot start the programs of the terminal itself: put the commands in a <code>%%bash</code> cell.</p>']
+  };
+  MG.app.showHelp = (id) => {
+    const x = HELP[id];
+    if (!x) return;
+    const m = MG.modal(x[0], x[1] + '<div class="prompt-actions"><span class="grow"></span><button class="btn primary" data-x="ok" type="button">OK</button></div>');
+    m.box.querySelector('[data-x="ok"]').addEventListener('click', () => m.close());
+  };
+
+  /* ------------------------------------------------------------------
+     the AI tab: the workbench's assistant, chat only
+     ------------------------------------------------------------------ */
+  /* The reads, and every file made from them, come from patients. The workbench's chat sends, with a question, the
+     end of what the last terminal commands printed, and what a notebook cell printed; here it sends the commands and
+     the error messages only. Its agent, which reads files and sends what its commands print, is not on this site.
+     The model is told about this site rather than the workbench. */
+  const STARTERS = ['What does the output of samtools flagstat tell me?', 'Why are duplicates marked before variants are called?', 'What is the difference between a gVCF and a VCF?', 'How do I count the variants that passed every filter in a VCF file?'];
+  const NOTE_AI = 'The TRIO-A reads come from patients, and so does every file made from them. Ask about commands, error messages and methods; never paste reads, variant records or genotypes here.';
+  function siteLines() {
+    // (the workbench's lines on Python, R and the internet; its own lines on the terminal's programs and the files are
+    // about the workbench, which has many more programs and example data)
+    const env = (MG.aiUtil && MG.aiUtil.envLines ? MG.aiUtil.envLines() : []).filter((l) => !/^- (Files|Terminal):/.test(l));
+    const T = MG.shellTools || {};
+    const v = (n) => (T[n] && T[n].version ? `${n} ${T[n].version}` : n);
+    const progs = ['fastp', 'cutadapt', 'seqtk', 'bwa', 'bowtie2', 'samtools', 'mosdepth', 'bcftools', 'bedtools', 'delly', 'jq'].map(v).join(', ');
+    env.unshift(`- Terminal: a bash-like shell (pipes, redirection, variables, $( ), loops, functions, here-documents; no background jobs, sudo, apt, conda or docker: the programs are installed already). The programs, the real ones compiled to WebAssembly, each on one thread: ${progs}; the GNU tools (coreutils, grep, sed, gawk, diff, gzip, zcat); snakemake (a browser edition), dot (Graphviz), curl and wget, python and Rscript; nano, less and more; open FILE (shows a file in the Files tab), igv FILE (the Genome browser tab) and download FILE. Not here: GATK, Picard, FastQC, MultiQC, Trimmomatic, FreeBayes, Java.`);
+    return env.concat([
+      "- Files: the student's files are in ~ (= /home/user), kept in the browser and shared by every page of the site, the terminal, the notebooks, Galaxy and the Files tab. The course folder is ~/GM5_family: data/proband and data/parents hold the six FASTQ files of the TRIO-A family (whole-genome reads of real patients, kept to six regions), which the student added; reference/GRCh38_GM5.fa.gz is GRCh38 chromosomes 2, 3, 4, 8 and 17 with sequence only in the six regions, with BWA and Bowtie2 indexes of the regions (after bwa mem or bowtie2 the site moves the alignments onto the GRCh38 chromosomes); resources/ has regions_GRCh38.bed, dbSNP and the Mills indels of the regions, the TruSeq3-PE-2.fa adapters, GM5_MANE_genes.gff3.gz and PAH_PanelApp_green_genes.txt; pipeline/ is the Snakemake pipeline of Practical 7; galaxy/ has a Galaxy workflow; work/ is the student's working folder, where the practicals run their commands and where the notebooks are.",
+      "- The tabs: Terminal; Notebook (Python or R notebooks, one for each page, in ~/GM5_family/work; a cell that begins with %%bash runs terminal commands in the notebook's folder); Files; Genome browser (igv.js with the course reference and its MANE Select genes); Databases (Ensembl, with VEP, and other public databases); Galaxy (a small Galaxy in the page that runs the same programs, with the course reference as a built-in genome); and this assistant, the AI tab.",
+      '- The practicals: 2, quality control and trimming with fastp; 3, alignment with BWA-MEM and Bowtie2, and samtools; 4, duplicates (samtools collate, fixmate, sort and markdup), coverage (mosdepth) and the genome browser; 5, variant calling with bcftools mpileup (a gVCF) and bcftools call, and filtering with bcftools filter; 6, annotation with Ensembl VEP through its REST API (curl and jq); 7, a Snakemake pipeline for the parents and the trio analysis with bcftools merge, call and expressions, and Delly for structural variants; and a Galaxy page, where the same analysis runs as a workflow. On the course VM some steps used GATK, Picard, FastQC, MultiQC, Trimmomatic and the desktop IGV, which are not on this site.'
+    ]);
+  }
+  function patchAssistant() {
+    const P = MG.Assistant && MG.Assistant.prototype;
+    if (!P || P._gm5) return;
+    P._gm5 = true;
+    const pretty = (p) => (MG.app.fs ? MG.app.fs.pretty(p) : p);
+    // the agent's tab and its setting go
+    const build0 = P._build;
+    P._build = function () {
+      build0.call(this);
+      if (this.tabBtns && this.tabBtns.agent) this.tabBtns.agent.hidden = true;
+    };
+    const showTab0 = P.showTab;
+    P.showTab = function (k, quiet) {
+      return showTab0.call(this, 'chat', quiet);
+    };
+    const settings0 = P.settingsDialog;
+    P.settingsDialog = function (...args) {
+      const r = settings0.apply(this, args);
+      const cb = document.querySelector('.modal input[data-k="agentWeb"]');
+      if (cb && cb.closest('label')) cb.closest('label').hidden = true;
+      return r;
+    };
+    // what goes with a question: no output of commands or cells
+    const ctx0 = P.contextFor;
+    P.contextFor = async function (extra = {}) {
+      const e = Object.assign({}, extra);
+      if (e.error) e.error = Object.assign({}, e.error, { output: String(e.error.error || '') });
+      if (e.cell) e.cell = Object.assign({}, e.cell, { output: '' });
+      const term = this.ctxOpts.term;
+      this.ctxOpts.term = false;
+      let text;
+      try {
+        text = await ctx0.call(this, e);
+      } finally {
+        this.ctxOpts.term = term;
+      }
+      if (term && this.lastBench() === 'terminal' && !extra.error && !extra.cell) {
+        const recent = ((MG.app.term && MG.app.term.transcript) || []).slice(-3);
+        if (recent.length)
+          text += MG.user.mask('The last commands in the terminal (what they printed is not sent, as the files on this site come from patients):\n```text\n' + recent.map((x) => `${pretty(x.cwd)}$ ${x.line}${x.code ? `   (exit status ${x.code})` : ''}`).join('\n') + '\n```') + '\n\n';
+      }
+      return text;
+    };
+    const ctxRow0 = P.renderCtx;
+    P.renderCtx = function () {
+      ctxRow0.call(this);
+      const t = this.ctxRow.querySelector('label[title^="When you come from the Terminal"]');
+      if (t) t.title = 'When you come from the Terminal: your last three commands, without what they printed';
+      // (the Networks and IDE tabs of the workbench are not on this site)
+      this.ctxRow.querySelectorAll('label[title^="When you come from the Networks"], label[title^="When you come from the IDE"]').forEach((l) => l.remove());
+      this.ctxRow.appendChild(h('p.ai-gm5-note', NOTE_AI));
+    };
+    P.setupCard = function (tab) {
+      const b = this.addBubble(
+        'assistant',
+        [
+          '**Connect an AI model to use the assistant.** It needs a key for an AI service: the site has none of its own.',
+          '',
+          '- **Google Gemini** has a free tier: make a key with a Google account at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (you must be 18 or over). On the free tier Google may use what you send to improve its products.',
+          '- Or a key for **Anthropic (Claude)**, or for a service that works like OpenAI\'s: your own, or one you have been given.',
+          '',
+          'The key stays in this browser tab: it is never saved in a file, and it is sent only to the service you choose. The TRIO-A data come from patients: never paste reads, variants or genotypes into an AI tool.'
+        ].join('\n'),
+        { intro: true, tab }
+      );
+      b.classList.add('ai-setup');
+      b.appendChild(this.setupActs());
+      return b;
+    };
+    P.renderSuggestions = function () {
+      this.sugg.innerHTML = '';
+      if (this.msgs.chat.length) return;
+      this.sugg.appendChild(h('span.muted.small', 'Try:'));
+      STARTERS.forEach((p) => {
+        const b = h('button.chip', { type: 'button', title: 'Put this in the box – change it if you like, then press Enter' }, p);
+        b.addEventListener('click', () => {
+          this.input.value = p;
+          this.input.focus();
+        });
+        this.sugg.appendChild(b);
+      });
+    };
+    // what the model is told
+    P.systemPrompt = function () {
+      return [
+        'You are the AI assistant of the GM5 practicals site: the practicals of GM5 Bioinformatics, a module of the Cambridge Genomic Medicine Programme, set up as web pages so that students can do them again after the course. The students come from healthcare and the life sciences, and many of them are new to the command line. Everything runs in their web browser; nothing is installed.',
+        '',
+        'The site:',
+        ...siteLines(),
+        '',
+        'How to answer:',
+        '- Be brief, clear and friendly. Explain in plain words what a command or code does and why: the students are learning, so help them understand and do the work themselves.',
+        '- Put terminal commands in ```bash blocks, Python in ```python blocks and R in ```r blocks: each block gets a button that puts it into the terminal or a notebook. Use the paths of the course folder (~/GM5_family/…).',
+        '- The reads and every file made from them come from real patients. Never ask the student to paste reads, variant records, genotypes or other contents of these files: work from commands, error messages and summaries such as counts. If they paste such data, tell them not to, and do not repeat it.',
+        '- Explain methods, outputs and evidence, but leave the conclusions about the family, and any diagnosis, to the student and their course.',
+        '- Never invent program options, functions, results or file contents. If you are not sure, say so, and say how to check (PROGRAM --help, man PROGRAM).',
+        '- Do not claim to have run commands or seen results that the student has not shown you.'
+      ].join('\n');
+    };
+    P.buildPrompt = async function (question, extra) {
+      const q = question || this.input.value.trim() || '[write your question here]';
+      const ctx = await this.contextFor(extra || {});
+      return [
+        'I am revising the GM5 Bioinformatics practicals on a web site that runs in the browser: a bash-like terminal with the programs of the practicals compiled to WebAssembly, notebooks in Python (Pyodide) and R (webR), and a small Galaxy.',
+        ...siteLines(),
+        '',
+        ctx.trim(),
+        '',
+        'My question: ' + q,
+        '',
+        'Please answer briefly, explain the commands or code you give, and use only options and functions that really exist.'
+      ].join('\n');
+    };
+  }
+
+  /* ------------------------------------------------------------------
+     Galaxy
+     ------------------------------------------------------------------ */
+  /* Galaxy's welcome page names the workbench's programs and its help pane: here, this site's */
+  function patchGalaxy() {
+    const P = MG.GalaxyApp && MG.GalaxyApp.prototype;
+    if (!P || P._gm5) return;
+    P._gm5 = true;
+    const home0 = P.showHome;
+    P.showHome = function (...args) {
+      const r = home0.apply(this, args);
+      const ps = Array.from(this.center.querySelectorAll('p'));
+      const first = ps.find((p) => /usegalaxy\.org/.test(p.textContent));
+      if (first) first.innerHTML = 'This Galaxy works like <b>usegalaxy.org</b> and its sister servers: <b>tools</b> on the left, your <b>history</b> of datasets on the right, forms and results in the middle. Its jobs run the programs of the Terminal – fastp, BWA-MEM, Bowtie 2, samtools, bcftools and the rest – compiled to WebAssembly, in this browser, and its built-in genome is the course reference. The Galaxy page of this site takes you through it.';
+      const last = ps.find((p) => /Help pane/.test(p.textContent));
+      if (last) last.textContent = 'Your history is kept in this browser, with its files, and every page of the site shows the same one. Download what you want to keep elsewhere.';
+      return r;
+    };
+  }
+  const home = (p) => String(p).trim().replace(/^~(?=\/|$)/, HOME);
+  /** files → Galaxy's history (the Files tab's "Upload to Galaxy", and the ▶ buttons of the Galaxy page) */
+  MG.app.toGalaxy = async (paths) => {
+    await MG.app.showWorkbench('galaxy');
+    const G = await waitFor(() => MG.app.galaxy, 8000);
+    if (G && G.uploadPaths) await G.uploadPaths([].concat(paths).map(home));
+  };
+  /* ▶ data-gx-upload="~/GM5_family/…,~/GM5_family/…": files into the history */
+  MG.actions.gxUpload = async (list) => {
+    const paths = String(list).split(',').map(home).filter(Boolean);
+    const missing = paths.filter((p) => !MG.app.fs.exists(p));
+    if (missing.length) throw new Error(`${missing.map((p) => MG.app.fs.pretty(p)).join(', ')} ${missing.length === 1 ? 'is' : 'are'} not in your files yet. The read files are added on the start page.`);
+    await MG.app.toGalaxy(paths);
+  };
+  /* ▶ data-gx-workflow="~/GM5_family/galaxy/NAME.ga": the workflow into Galaxy's list of workflows, opened in its
+     editor (one already there of the same name is opened instead) */
+  MG.actions.gxWorkflow = async (path) => {
+    const p = home(path);
+    await MG.app.showWorkbench('galaxy');
+    const G = await waitFor(() => MG.app.galaxy, 8000);
+    if (!G) return;
+    const w = MG.galaxyUtil.fromGa(JSON.parse(await MG.app.fs.readText(p)));
+    const i = G.workflows.findIndex((x) => x.name === w.name);
+    if (i >= 0) {
+      toast(`You have the workflow <b>${esc(w.name)}</b> already: here it is. (To start again from the course's version, delete yours in Galaxy's list of workflows and import it again.)`, null, 7000);
+      return G.showEditor(i);
+    }
+    G.workflows.push(w);
+    G.save();
+    toast(`Imported <b>${esc(w.name)}</b> into Galaxy.`, 'ok');
+    G.showEditor(G.workflows.length - 1);
   };
 
   /* fastp's reports draw their charts with a script (plotly, from cdn.plot.ly). The Files tab shows HTML files

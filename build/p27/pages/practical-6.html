@@ -242,7 +242,7 @@ grep -w -F -f ../resources/PAH_PanelApp_green_genes.txt vep_rare.tsv</pre>
     <p>Variants near the ends of exons can change how a gene is spliced. List the proband's variants that VEP calls <code>splice_region_variant</code> or splice donor or acceptor variants, then ask VEP for their SpliceAI scores (the <code>SpliceAI=1</code> option) with the region endpoint for one variant at a time, for example <code>curl -s 'https://rest.ensembl.org/vep/human/region/2:202556360-202556360:1/T?content-type=application/json;SpliceAI=1' | jq '.[0].transcript_consequences[0].spliceai'</code> for the BMPR2 variant. The four <code>DS_</code> scores, from 0 to 1, are the probabilities that the variant creates or destroys a splice acceptor (AG, AL) or donor (DG, DL) site.</p>
 
     <h2 id="g-python">Part 3: the same in Python</h2>
-    <p>In the Databases tab, the button <b>Send to notebook</b> under an answer writes Python code that makes the same request into the Notebook tab of this page. In the notebook, you can also read your results file with Python:</p>
+    <p>In the Databases tab, the button <b>Send to notebook</b> under an answer writes Python code that makes the same request into this page's notebook, in the Notebook tab. In the notebook, you can also read your results file with Python:</p>
     <pre class="code" data-run="py">import json
 with open("vep_results.json") as fh:
     results = json.load(fh)

@@ -22,8 +22,11 @@
   const narrow = () => window.matchMedia('(max-width: 900px)').matches;
   let ready = false;
 
-  const TAB_NAME = { terminal: 'Terminal', editor: 'Files', notebook: 'Notebook', igv: 'Genome browser', apis: 'Databases' };
+  const TAB_NAME = { terminal: 'Terminal', editor: 'Files', notebook: 'Notebook', igv: 'Genome browser', apis: 'Databases', galaxy: 'Galaxy', assistant: 'AI assistant' };
   MG.app.tabName = TAB_NAME;
+  /* the terminal and a notebook do the same work: the one the person used last opens first on every page */
+  const WORK = ['terminal', 'notebook'];
+  const site = () => MG.siteStore || { get: (k, d) => d, set() {} };
 
   /* ------------------------------------------------------------------
      the tabs of the workbench
@@ -68,6 +71,7 @@
       });
       if (prev !== name) {
         store.set('bench', name);
+        if (WORK.includes(name)) site().set('work', name);
         bus.emit('app:bench', { name });
       }
       return p;
@@ -238,6 +242,17 @@
       const run = h('button.code-btn', { type: 'button', title: 'Type these commands into the terminal and run them', html: MG.icon('terminal') + '<span>Run in the terminal</span>' });
       run.addEventListener('click', () => runInTerminal(code()));
       bar.appendChild(run);
+    }
+    if ((kind === 'term' || kind === 'term-run') && $('.wb-pane[data-wb="notebook"]')) {
+      // the same commands as a %%bash cell of the open notebook, for whoever works in a notebook
+      const nb = h('button.code-btn', { type: 'button', title: 'Put these commands into the open notebook as a %%bash cell, without running them: run the cell there with Shift+Enter', html: MG.icon('notebook') + '<span>Add to notebook</span>' });
+      nb.addEventListener('click', async () => {
+        await MG.app.showWorkbench('notebook');
+        const v = MG.app.nbApp && MG.app.nbApp.view;
+        const folder = v && MG.app.fs ? MG.app.fs.pretty(MG.path.dirname(v.path)) : '~';
+        await toNotebook(notebookCell(pre, folder), v ? v.lang : null, false);
+      });
+      bar.appendChild(nb);
     } else if (kind === 'py' || kind === 'r') {
       const ins = h('button.code-btn', { type: 'button', title: 'Add this code to the open notebook as a new cell', html: MG.icon('notebook') + '<span>Add to notebook</span>' });
       ins.addEventListener('click', () => toNotebook(code(), kind === 'r' ? 'r' : 'python', false));
@@ -248,6 +263,57 @@
     pre.previousSibling.appendChild(pre);
   }
   MG.app.decorateCode = decorateCode;
+
+  /* A notebook cell starts in the notebook's folder and forgets the shell variables of the cells before it, where the
+     terminal keeps both from one box of commands to the next. So that a box works as a cell of its own, the cd and
+     the variables it relies on from the boxes before it (on this page, in order) go at the top of the cell. */
+  const SHELL_VARS = new Set(['HOME', 'USER', 'PWD', 'OLDPWD', 'PATH', 'SHELL', 'LANG']);
+  const boxText = (p) => (p.querySelector('code') ? p.querySelector('code').textContent : p.textContent).replace(/\n+$/, '');
+  const commands = (text) => (MG.practical && MG.practical.splitCommands ? MG.practical.splitCommands(text) : text.split('\n'));
+  function joinDir(dir, arg) {
+    const a = arg.replace(/\/+$/, '') || '/';
+    if (a === '-') return dir;
+    const parts = /^[~/]/.test(a) ? a.split('/') : dir.split('/').concat(a.split('/'));
+    const out = [];
+    for (const p of parts) {
+      if ((p === '' && out.length) || p === '.') continue;
+      if (p === '..') {
+        if (out.length > 1) out.pop();
+        continue;
+      }
+      out.push(p);
+    }
+    return out.join('/') || '/';
+  }
+  function notebookCell(pre, folder) {
+    const mine = boxText(pre);
+    const all = $$('.tut pre.code').filter((p) => /^term/.test(p.dataset.run || ''));
+    const before = all.slice(0, Math.max(0, all.indexOf(pre)));
+    const top = [];
+    // the folder that the boxes before it leave the terminal in
+    if (!/^\s*cd\b/.test(commands(mine)[0] || '')) {
+      let dir = folder;
+      for (const p of before) for (const l of commands(boxText(p))) for (const m of l.matchAll(/(?:^|&&|;)\s*cd\s+([^\s;&|]+)/g)) dir = joinDir(dir, m[1]);
+      if (dir !== folder) top.push(`cd ${dir}`);
+    }
+    // the variables it uses and does not set (what is in single quotes is awk's or jq's, not the shell's)
+    const bare = mine.replace(/'[^']*'/g, "''");
+    const set = new Set(Array.from(bare.matchAll(/(?:^|[\s;&|(])([A-Za-z_]\w*)=/gm)).map((m) => m[1]));
+    Array.from(bare.matchAll(/\bfor\s+([A-Za-z_]\w*)\s+in\b/g)).forEach((m) => set.add(m[1]));
+    const used = new Set(Array.from(bare.matchAll(/\$\{?([A-Za-z_]\w*)/g)).map((m) => m[1]).filter((n) => !set.has(n) && !SHELL_VARS.has(n)));
+    for (const name of used) {
+      const re = new RegExp(`^\\s*${name}=`);
+      for (let k = before.length - 1; k >= 0; k--) {
+        const hit = commands(boxText(before[k])).find((l) => re.test(l));
+        if (hit) {
+          top.push(hit.trim());
+          break;
+        }
+      }
+    }
+    return '%%bash\n' + (top.length ? top.join('\n') + '\n' : '') + mine;
+  }
+  MG.app.notebookCell = notebookCell;
 
   /* ------------------------------------------------------------------
      the ▶ buttons: data-term, data-term-run, data-nb, data-nb-run,
@@ -524,7 +590,9 @@
     const saved = () => {
       const limit = Number(CFG.storageWarnMB) || 0;
       let bytes = 0;
-      if (limit && MG.app.fs) for (const [p, e] of MG.app.fs.entries) if (e.kind !== 'dir' && e.kind !== 'url' && p.startsWith(MG.app.HOME + '/')) bytes += MG.app.fs.size(e) || 0;
+      // (what the browser keeps: the home folder, and Galaxy's datasets where the page has Galaxy)
+      const roots = (MG.project.roots && MG.project.roots.length ? MG.project.roots : [MG.app.HOME]).map((r) => r + '/');
+      if (limit && MG.app.fs) for (const [p, e] of MG.app.fs.entries) if (e.kind !== 'dir' && e.kind !== 'url' && roots.some((r) => p.startsWith(r))) bytes += MG.app.fs.size(e) || 0;
       if (!limit || bytes <= limit * 1048576) return set('ok', 'Saved in this browser', OK_TITLE);
       const much = MG.humanSize(bytes) + 'B';
       set('busy', `Saved · ${much}`, `Your files take ${much} in this browser. Download what you want to keep, and delete large files you no longer need.`);
@@ -580,8 +648,13 @@
     initStoreStatus();
     initTabsWarning();
     if (MG.practical) MG.practical.init();
+    // the first tab: one asked for in the address (?tab=…); else the tab of a chapter about the genome browser,
+    // Galaxy or the like; else the terminal or the notebook, whichever the person used last on the site
+    const has = (n) => !!(n && TAB_NAME[n] && $(`.wb-pane[data-wb="${n}"]`));
     const want = new URLSearchParams(location.search).get('tab');
-    const first = (want && TAB_NAME[want] && $(`.wb-pane[data-wb="${want}"]`) && want) || (MG.practical && MG.practical.bench && MG.practical.bench()) || MG.page.firstBench || 'terminal';
+    const chapter = MG.practical && MG.practical.bench && MG.practical.bench();
+    const work = site().get('work', null);
+    const first = (has(want) && want) || (has(chapter) && !WORK.includes(chapter) && chapter) || (has(work) && work) || (has(chapter) && chapter) || MG.page.firstBench || 'terminal';
     await MG.app.showWorkbench(first, { keepHelp: true });
     ready = true;
     document.body.classList.add('ready');

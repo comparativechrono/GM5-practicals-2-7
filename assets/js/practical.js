@@ -23,6 +23,35 @@
   const params = new URLSearchParams(location.search);
   const SHOW_ANSWERS = () => document.body.dataset.answers === 'show' || params.has('answers');
 
+  /* what the browser keeps for every page of the site at once (MG.store keeps things for one page): whether the
+     person works in the terminal or a notebook, and what else the pages share */
+  const SITE = () => ((MG.config && MG.config.storePrefix) || 'gm5') + ':shared:';
+  MG.siteStore = MG.siteStore || {
+    get(key, fallback) {
+      try {
+        const v = localStorage.getItem(SITE() + key);
+        return v == null ? fallback : JSON.parse(v);
+      } catch (e) {
+        return fallback;
+      }
+    },
+    set(key, value) {
+      try {
+        localStorage.setItem(SITE() + key, JSON.stringify(value));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    },
+    remove(key) {
+      try {
+        localStorage.removeItem(SITE() + key);
+      } catch (e) {
+        /* (no storage) */
+      }
+    }
+  };
+
   const state = store.get('progress', null) || { tasks: {}, answers: {}, name: '' };
   if (!state.tasks) state.tasks = {};
   if (!state.answers) state.answers = {};
@@ -59,15 +88,15 @@
     const el = id && document.getElementById(id);
     const ch = chapters.find((c) => c.id === id) || (el && el.closest('.chapter'));
     if (ch) {
-      showChapter(ch.id, false, !initial);
+      showChapter(ch.id, false);
       if (el && el !== ch) setTimeout(() => el.scrollIntoView({ block: 'start' }), 60);
     } else if (initial) {
       const last = store.get('chapter', null);
-      showChapter(chapters.some((c) => c.id === last) ? last : chapters[0] && chapters[0].id, false, false);
+      showChapter(chapters.some((c) => c.id === last) ? last : chapters[0] && chapters[0].id, false);
     }
   }
   const scroller = () => $('.help-body') || $('.tut');
-  function showChapter(id, push, bench = true) {
+  function showChapter(id, push) {
     chapters.forEach((c) => (c.hidden = c.id !== id));
     $$('.ch-tab').forEach((b) => {
       const on = b.dataset.ch === id;
@@ -83,8 +112,7 @@
       const tab = $(`.ch-tab[data-ch="${id}"]`);
       if (tab && tab.scrollIntoView) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
-    const ch = chapters.find((c) => c.id === id);
-    if (bench && ch && ch.dataset.bench && MG.app.showWorkbench && MG.app.currentBench !== ch.dataset.bench) MG.app.showWorkbench(ch.dataset.bench, { keepHelp: true });
+    // (the workbench stays on the tab the person chose: a chapter that uses another tab marks it, see initNudges)
     bus.emit('app:chapter', { id });
     setTimeout(() => evalTasks(null, null), 50);
   }
@@ -151,7 +179,41 @@
       if (/^(viewer:|files:|vfs:changed|wasm:)/.test(type)) return;
       evalTasks(type, d);
     });
+    /* A command run in a notebook (a %%bash cell, or Python's !command) counts as the same command typed in the
+       terminal: each command of the cell is checked as a term:command, with the exit status of the cell. */
+    bus.on('nb:shell', (d) => {
+      const nb = MG.app.nbApp && MG.app.nbApp.view;
+      const cwd = nb && MG.app.fs ? MG.app.fs.pretty(MG.path.dirname(nb.path)) : '';
+      for (const line of splitCommands(String((d && d.cmd) || ''))) {
+        const argv = line.trim().split(/\s+/);
+        evalTasks('term:command', { line: line.trim(), code: d.code, name: argv[0] || '', sub: argv[1] || '', cwd, via: 'notebook' });
+      }
+    });
   }
+  /** the commands of a script, one by one: a command that goes on over several lines (a quote, a loop, a line that
+      ends in \) stays whole; empty lines and comments are left out */
+  function splitCommands(text) {
+    const SL = MG.shellLang;
+    const out = [];
+    let acc = null;
+    for (const line of text.replace(/\r/g, '').split('\n')) {
+      if (acc == null && (!line.trim() || /^\s*#/.test(line))) continue;
+      acc = acc == null ? line : acc + '\n' + line;
+      let more = false;
+      try {
+        more = !!(SL && SL.incomplete && SL.incomplete(acc));
+      } catch (e) {
+        more = false;
+      }
+      if (!more) {
+        out.push(acc);
+        acc = null;
+      }
+    }
+    if (acc != null) out.push(acc);
+    return out;
+  }
+  MG.practical.splitCommands = splitCommands;
   /* A task ticks only in the chapter that is being read: the same command in a later chapter is a step of its own. */
   function evalTasks(type, d) {
     const active = chapters.find((c) => !c.hidden);
@@ -433,13 +495,18 @@
     $$('[data-export-answers]').forEach((b) => b.addEventListener('click', exportAnswers));
   }
 
-  /* a workbench tab that the chapter needs, but is not showing, is marked */
+  /* A workbench tab that the chapter uses, but is not showing, is marked with a dot. The terminal and a notebook do
+     the same work, so a chapter of terminal commands marks neither while one of them is showing. */
   function initNudges() {
     bus.on('app:chapter', ({ id }) => {
+      $$('.wb-tab.attn').forEach((t) => t.classList.remove('attn'));
       const ch = document.getElementById(id);
-      if (!ch || !ch.dataset.bench) return;
-      const tab = $(`.wb-tab[data-wb="${ch.dataset.bench}"]`);
-      if (tab && MG.app.currentBench !== ch.dataset.bench) tab.classList.add('attn');
+      const want = ch && ch.dataset.bench;
+      if (!want) return;
+      const cur = MG.app.currentBench;
+      if (!cur || cur === want || (want === 'terminal' && cur === 'notebook')) return;
+      const tab = $(`.wb-tab[data-wb="${want}"]`);
+      if (tab) tab.classList.add('attn');
     });
   }
 

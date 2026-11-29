@@ -29,7 +29,15 @@ body.gm5 { overflow: hidden; }
   body.gm5 .progress-wrap { display: none; }
   #answersBtn span { display: none; }
 }
-/* the top bar on a laptop screen: the buttons keep their icons, the progress bar its bar */
+/* the top bar on a laptop screen: the buttons keep their icons, the progress bar its bar, so that the name of the
+   site keeps its room */
+@media (max-width: 1680px) {
+  body.gm5 .store-status span, body.gm5 #fullBtn span { display: none; }
+  .page-nav .pn-lead { display: none; }
+}
+@media (max-width: 1440px) {
+  body.gm5 .progress-label { display: none; }
+}
 @media (max-width: 1280px) {
   body.gm5 #fullBtn span, body.gm5 #projectBtn span { display: none; }
   body.gm5 .progress-label { display: none; }
@@ -112,6 +120,7 @@ body.gm5 .tut .chapter .table td code { white-space: normal; overflow-wrap: anyw
 .pn-link { min-width: 28px; height: 26px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: #cfe0ec; font-size: 0.84rem; font-weight: 650; text-decoration: none; font-variant-numeric: tabular-nums; }
 .pn-link:hover { background: #1c3a52; color: #fff; text-decoration: none; }
 .pn-link.on { background: #eaf2f8; color: #10263a; }
+.page-nav .pn-gap { width: 1px; height: 16px; background: #2f526d; margin: 0 5px; flex: none; }
 .pn-link:focus-visible { outline: 2px solid #7fd67a; outline-offset: 1px; }
 @media (max-width: 1100px) {
   .page-nav .pn-lead { display: none; }
@@ -145,11 +154,21 @@ details.catchup[open] > summary { border-bottom: 1px solid var(--line); }
 details.catchup > :not(summary) { margin-left: 14px; margin-right: 14px; }
 details.catchup > :last-child { margin-bottom: 12px; }
 
-/* the notebooks' AI buttons open the workbench's AI assistant, which these sites do not have */
-body.gm5 .nb-ai, body.gm5 .nb-fix { display: none !important; }
+/* the notebooks' AI buttons open the AI assistant: on a site without its tab, they go */
+body.gm5:not(.has-ai) .nb-ai, body.gm5:not(.has-ai) .nb-fix { display: none !important; }
 
-/* the genome browser's help button opens the workbench's help pages, which this site does not have */
+/* the genome browser's help button opens the workbench's help pages, which these sites do not have */
 .igv-bar .btn[title="Help for the genome browser"] { display: none; }
+/* the AI assistant: what it must not be sent, under the box for the question */
+.ai-ctx .ai-gm5-note { flex-basis: 100%; margin: 3px 0 0; color: var(--ink-2); }
+
+/* The tab bar: wb.css shows only the icons of the tabs that are not open once the workbench is narrower than
+   1020 pixels, room for its ten tabs. The seven tabs of these pages keep their names, a little smaller, down to
+   720 pixels (a 1280-pixel screen with the instructions open). */
+@container bench (min-width: 720px) and (max-width: 1020px) {
+  body.gm5 .wb-tab:not(.on) .lbl { display: inline; }
+  body.gm5 .wb-tab { padding: 7px 8px 8px; gap: 5px; font-size: 0.86rem; }
+}
 
 /* ---------------- Practical 1: the boxes of the hidden word ---------------- */
 .word { display: flex; flex-wrap: wrap; gap: 6px 4px; margin: 0.8em 0 1.1em; }

@@ -236,7 +236,7 @@ zcat TRIO-A_2-1.cds.thresholds.bed.gz | awk 'NR > 1 && $5 < $3 - $2 {print $4, $
     <h2 id="g-plot">Part 1: plot the coverage across WDR53</h2>
     <p><code>samtools depth</code> reports the depth at every position (<code>-a</code> includes positions with no reads). Write the depth across WDR53 to a file:</p>
     <pre class="code" data-run="term">samtools depth -a -r chr3:196550000-196575000 TRIO-A_2-1.dedup.bam > WDR53_depth.txt</pre>
-    <p>Then plot it in R, in the Notebook tab of this page. <b>Add to notebook</b> puts the code into a new cell; run the cell with <span class="kbd">Shift</span>+<span class="kbd">Enter</span>. R is loaded from the internet the first time, which takes a little while.</p>
+    <p>Then plot it in R, in the Notebook tab. <b>Add to notebook</b> puts the code into a new cell of this page's notebook, an R notebook; run the cell with <span class="kbd">Shift</span>+<span class="kbd">Enter</span>. R is loaded from the internet the first time, which takes a little while.</p>
     <pre class="code" data-run="r">data &lt;- read.table("WDR53_depth.txt", sep = "\t")
 plot(data$V2, data$V3, type = "l", xlab = "chr3 position", ylab = "depth")</pre>
     <p>If you saw something unusual in WDR53, mark where it starts and ends with vertical lines: add <code>abline(v = c(START, END), col = "red")</code> to the cell, with your own positions in place of START and END, and run it again.</p>

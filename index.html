@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GM5 Practicals 2 to 7</title>
-<meta name="description" content="GM5 Bioinformatics: the practicals from the proband's reads to the trio analysis, in a terminal that runs in your browser, for revision after the course.">
+<meta name="description" content="GM5 Bioinformatics: the practicals from the proband's reads to the trio analysis, in a terminal, notebooks and Galaxy that run in your browser, for revision after the course.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect x='4' y='4' width='120' height='120' rx='26' fill='%2320384E'/%3E%3Crect x='21' y='23' width='27' height='27' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Ccircle cx='93' cy='36.5' r='13.5' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Cpath d='M48 36.5H79.5M64 36.5V75' fill='none' stroke='%23F5FAFC' stroke-width='9'/%3E%3Crect x='49' y='75' width='30' height='30' fill='%2362D5BD'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/vendor/codemirror/codemirror.css">
 <link rel="stylesheet" href="assets/css/app.css">
@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="assets/css/wb.css">
 <link rel="stylesheet" href="assets/css/gm5.css">
 </head>
-<body class="gm5 gm5-27" data-page="start" data-title="GM5 Practicals 2 to 7" data-answers="show">
+<body class="gm5 gm5-27 has-ai" data-page="start" data-title="GM5 Practicals 2 to 7" data-answers="show" data-nb-lang="python">
 <div class="app">
 
   <header class="topbar">
@@ -26,7 +26,7 @@
         <div class="brand-sub">From a patient's reads to a diagnosis</div>
       </div>
     </a>
-    <nav class="page-nav" aria-label="The practicals"><a class="pn-link on" href="index.html" title="Start here: adding the reads, and how this site differs from the course VM" aria-current="page" aria-label="Start here: adding the reads, and how this site differs from the course VM">Start</a><span class="pn-lead">Practical</span><a class="pn-link" href="practical-2.html" title="Practical 2: quality control of the proband's reads" aria-label="Practical 2: quality control of the proband's reads">2</a><a class="pn-link" href="practical-3.html" title="Practical 3: alignment to the reference genome" aria-label="Practical 3: alignment to the reference genome">3</a><a class="pn-link" href="practical-4.html" title="Practical 4: BAM refinement, coverage and IGV" aria-label="Practical 4: BAM refinement, coverage and IGV">4</a><a class="pn-link" href="practical-5.html" title="Practical 5: variant calling and filtering" aria-label="Practical 5: variant calling and filtering">5</a><a class="pn-link" href="practical-6.html" title="Practical 6: annotating variants with Ensembl VEP" aria-label="Practical 6: annotating variants with Ensembl VEP">6</a><a class="pn-link" href="practical-7.html" title="Practical 7: pipelines and trio analysis" aria-label="Practical 7: pipelines and trio analysis">7</a></nav>
+    <nav class="page-nav" aria-label="The practicals"><a class="pn-link on" href="index.html" title="Start here: adding the reads, the tabs, and how this site differs from the course VM" aria-current="page" aria-label="Start here: adding the reads, the tabs, and how this site differs from the course VM">Start</a><span class="pn-lead">Practical</span><a class="pn-link" href="practical-2.html" title="Practical 2: quality control of the proband's reads" aria-label="Practical 2: quality control of the proband's reads">2</a><a class="pn-link" href="practical-3.html" title="Practical 3: alignment to the reference genome" aria-label="Practical 3: alignment to the reference genome">3</a><a class="pn-link" href="practical-4.html" title="Practical 4: BAM refinement, coverage and IGV" aria-label="Practical 4: BAM refinement, coverage and IGV">4</a><a class="pn-link" href="practical-5.html" title="Practical 5: variant calling and filtering" aria-label="Practical 5: variant calling and filtering">5</a><a class="pn-link" href="practical-6.html" title="Practical 6: annotating variants with Ensembl VEP" aria-label="Practical 6: annotating variants with Ensembl VEP">6</a><a class="pn-link" href="practical-7.html" title="Practical 7: pipelines and trio analysis" aria-label="Practical 7: pipelines and trio analysis">7</a><span class="pn-gap" aria-hidden="true"></span><a class="pn-link" href="galaxy.html" title="Galaxy: the analysis as a workflow" aria-label="Galaxy: the analysis as a workflow">Galaxy</a></nav>
     <div class="spacer"></div>
     <div class="progress-wrap" title="Steps and questions done on this page (saved in this browser)"><span class="progress-label">0% done</span><div class="progress"><i></i></div></div>
     <span class="store-status" id="storeStatus" title="Your files are kept in this browser, on this computer"></span>
@@ -46,15 +46,15 @@
   <h1>GM5 Practicals 2 to 7</h1>
   <div class="meta-row"><span class="pill time">About 15 minutes to set up</span><span class="pill">Nothing to install</span><span class="pill">Chrome, Edge, Firefox or Safari on a laptop or desktop</span></div>
   <p class="lede">These are the practicals of GM5 Bioinformatics from Monday afternoon to Wednesday, set up so that you can do them again after the course without the course VM. You follow one family, TRIO-A, from the proband's raw reads to a candidate diagnosis.</p>
-  <p>Each page has the instructions on the left and a workbench on the right: a Linux terminal with the programs of the practicals, a Files tab, and, where a practical needs them, a genome browser, a notebook or a Databases tab. Everything runs in your browser, on your own computer. Nothing is installed, and nothing you do is sent to a server, apart from the requests to Ensembl in Practical 6.</p>
+  <p>Each page has the instructions on the left and a workbench on the right. The workbench has the same tabs on every page: a Linux terminal with the programs of the practicals, a notebook, your files, a genome browser, public databases, Galaxy and an AI assistant. Everything runs in your browser, on your own computer. Nothing is installed, and nothing you do leaves your computer, apart from what you send to Ensembl and the other public databases, and to the AI service you connect.</p>
 
   <div class="callout info">
     <div class="co-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>How the pages work</div>
     <ul>
-      <li>Read the instructions on the left and type the commands into the terminal on the right. Click in the terminal first, so that what you type goes there.</li>
-      <li>A <button class="do showme" type="button" data-term="ls ~/GM5_family">show me</button> button types a command into the terminal for you, and you press <span class="kbd">Enter</span> to run it. <b>Type it</b> and <b>Run in the terminal</b> do the same for the commands in boxes. Try typing the commands yourself first, because typing them is how you learn them.</li>
+      <li>Read the instructions on the left and type the commands into the terminal on the right. Click in the terminal first, so that what you type goes there. If you would rather work in a notebook, chapter 3 shows how.</li>
+      <li>A <button class="do showme" type="button" data-term="ls ~/GM5_family">show me</button> button types a command into the terminal for you, and you press <span class="kbd">Enter</span> to run it. <b>Type it</b> and <b>Run in the terminal</b> do the same for the commands in boxes, and <b>Add to notebook</b> puts them into the notebook. Try typing the commands yourself first, because typing them is how you learn them.</li>
       <li>The steps tick themselves when the page sees you do them, and you can tick them yourself. Your answers and your files are kept in this browser, so you can close the page and carry on later on this computer. <b>My answers</b> at the top downloads your answers to the practical you are on.</li>
-      <li>The numbers at the top, from <b>Start</b> to <b>7</b>, take you from page to page. All the pages share the same files.</li>
+      <li>The links at the top take you from page to page: <b>Start</b>, the practicals from <b>2</b> to <b>7</b>, and <b>Galaxy</b>. All the pages share the same files.</li>
     </ul>
   </div>
 
@@ -76,14 +76,15 @@
     <tr><td><a href="practical-5.html">5</a></td><td>Call and filter the proband's variants</td><td>1 hour</td></tr>
     <tr><td><a href="practical-6.html">6</a></td><td>Annotate the proband's variants with Ensembl VEP (written for this site)</td><td>1 hour</td></tr>
     <tr><td><a href="practical-7.html">7</a></td><td>Run a pipeline on the parents' reads, then analyse the family as a trio</td><td>1½ hours</td></tr>
+    <tr><td><a href="galaxy.html">Galaxy</a></td><td>Run the steps of Practicals 2 to 5 again as a Galaxy workflow, and compare the results (written for this site)</td><td>1 hour</td></tr>
   </table>
   <p>Practical 1, the Unix scavenger hunt, has a <a href="https://comparativechrono.github.io/GM5-practical-1/" target="_blank" rel="noopener">site of its own</a>. Do the practicals in order: each one starts from files that the one before made. If you want to start further on, each page has a box with the commands that make its starting files from the reads.</p>
 
   <h2 id="needs">What you need</h2>
   <ul>
     <li>The six read files of the TRIO-A family that you were given on the course. They are not on this site; the next chapter shows how to add them.</li>
-    <li>A laptop or desktop computer with at least 8 GB of memory, and about 2 GB of free disk space for the files that the practicals make. A tablet or phone is too small for the work.</li>
-    <li>A recent version of Chrome, Edge, Firefox or Safari. The internet is needed to load the pages, for Practical 6, for Snakemake and the notebooks (which fetch Python and R the first time), and for the charts of fastp's reports.</li>
+    <li>A laptop or desktop computer with at least 8 GB of memory, and about 3 GB of free disk space for the files that the practicals and Galaxy make. A tablet or phone is too small for the work.</li>
+    <li>A recent version of Chrome, Edge, Firefox or Safari. The internet is needed to load the pages, for Practical 6 and the Databases tab, for Snakemake and the notebooks (which fetch Python and R the first time), for the charts of fastp's reports, and for the AI assistant.</li>
   </ul>
   <div class="name-field"><label for="studentName"><b>Your name</b> (if you want it on your downloaded answers):</label> <input id="studentName" type="text" data-student-name autocomplete="name"></div>
 </section>
@@ -130,7 +131,8 @@ md5sum data/proband/*.fastq.gz</pre>
     <tr><td><code>reference/</code></td><td><code>GRCh38_GM5.fa.gz</code> (chromosomes 2, 3, 4, 8 and 17) and its index files</td></tr>
     <tr><td><code>resources/</code></td><td>the regions, known variants, adapter sequences, gene models and the list of PAH genes</td></tr>
     <tr><td><code>pipeline/</code></td><td>the Snakemake pipeline of Practical 7</td></tr>
-    <tr><td><code>work/</code></td><td>your working folder, which you make in Practical 2</td></tr>
+    <tr><td><code>galaxy/</code></td><td>the Galaxy workflow of the Galaxy page</td></tr>
+    <tr><td><code>work/</code></td><td>your working folder, which you make in Practical 2. The notebooks of the pages are kept here too.</td></tr>
   </table>
   <pre class="code" data-run="term-run">cd ~/GM5_family
 ls reference resources pipeline
@@ -148,13 +150,84 @@ df -h</pre>
     <li><b>My files → Download all my files</b> at the top saves everything as a zip file. <code>download FILE</code> in the terminal saves one file or folder.</li>
     <li><b>My files → Start afresh</b> deletes everything the site keeps in this browser, the read files included. Clearing the browser's data for the site does the same.</li>
   </ul>
-  <p>All the practicals together, with their Going further sections, make about 1 GB of files. If you run short of space, delete the large files you no longer need from <code>~/GM5_family/work</code>, such as the trimmed reads once you have the BAM files.</p>
+  <p>All the practicals together, with their Going further sections, make about 1 GB of files, and the Galaxy page adds about 0.4 GB more, or 1.2 GB with its Going further section. If you run short of space, delete the large files you no longer need from <code>~/GM5_family/work</code>, such as the trimmed reads once you have the BAM files; the Galaxy page shows how to free the space that Galaxy takes.</p>
 </section>
 
 <!-- =====================================================================
-     3 · DIFFERENCES FROM THE VM
+     3 · THE TABS
      ===================================================================== -->
-<section class="chapter" id="differences" data-num="3" data-title="Differences" data-bench="terminal" hidden>
+<section class="chapter" id="tabs" data-num="3" data-title="The tabs" data-bench="terminal" hidden>
+  <h1>The tabs of the workbench</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span></div>
+  <p class="lede">Every page has the same tabs on the right, and you can use any of them at any time. When a chapter uses a tab that is not showing, that tab has a dot.</p>
+  <table class="table">
+    <tr><th>Tab</th><th>What it is</th><th>Used in</th></tr>
+    <tr><td>Terminal</td><td>a Linux terminal (bash) with the programs of the practicals</td><td>every practical</td></tr>
+    <tr><td>Notebook</td><td>a notebook of cells, in Python or R, whose <code>%%bash</code> cells run terminal commands</td><td>every practical, if you prefer it to the terminal; Practical 4 for R and Practical 6 for Python</td></tr>
+    <tr><td>Files</td><td>your files: open, edit, add and download them, and look at reports and pictures</td><td>every practical</td></tr>
+    <tr><td>Genome browser</td><td>igv.js, the web version of IGV, with the course reference and its genes</td><td>Practicals 3, 4, 5 and 7</td></tr>
+    <tr><td>Databases</td><td>public databases, Ensembl and its VEP among them</td><td>Practical 6</td></tr>
+    <tr><td>Galaxy</td><td>a Galaxy server that runs in your browser, with the programs of the terminal</td><td>the Galaxy page</td></tr>
+    <tr><td>AI</td><td>an AI assistant for questions about commands, error messages and methods</td><td>whenever you are stuck (chapter 4)</td></tr>
+  </table>
+
+  <h2 id="notebook">The terminal or a notebook</h2>
+  <p>The practicals are written for the terminal, as on the course VM. A notebook does the same work and keeps each command with its output, which some people find easier to read back later. Each page has a notebook of its own in <code>~/GM5_family/work</code>, such as <code>practical-2.ipynb</code>, which the Notebook tab opens.</p>
+  <p>In a notebook, a cell whose first line is <code>%%bash</code> runs terminal commands. Under each box of commands in the instructions, <b>Add to notebook</b> puts the commands into a new cell, and <span class="kbd">Shift</span>+<span class="kbd">Enter</span> runs it. The steps tick themselves when you run the commands in a notebook, as they do in the terminal, and each page opens on the terminal or the notebook, whichever you used last.</p>
+  <p>Each cell starts afresh in the notebook's folder, <code>~/GM5_family/work</code>: a <code>cd</code>, or a shell variable such as the read group ID of Practical 3, lasts only until the end of its cell. <b>Add to notebook</b> takes care of this. When a box relies on a folder or a variable from the boxes before it, the button puts the <code>cd</code> or the variable at the top of the cell. Programs that take over the screen of the terminal, such as <code>nano</code> and <code>top</code>, work only in the Terminal tab.</p>
+  <p>Try it. Open the Notebook tab, click <b>Add to notebook</b> under this box, and run the cell:</p>
+  <pre class="code" data-run="term-run">ls ~/GM5_family
+du -sh ~/GM5_family/reference</pre>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4"/></svg>A notebook cell</div>
+    <ol class="steps">
+      <li data-task="s-nb" data-auto="term:command line~du -sh line~reference code=0">Run the commands above, in the notebook or in the terminal.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- =====================================================================
+     4 · THE AI ASSISTANT
+     ===================================================================== -->
+<section class="chapter" id="ai" data-num="4" data-title="The AI assistant" data-bench="assistant" hidden>
+  <h1>The AI assistant</h1>
+  <div class="meta-row"><span class="pill time">About 10 minutes</span></div>
+  <p class="lede">The AI tab is a chat with an AI model, for questions about commands, error messages, programs and methods. It is the assistant of the Bioinformatics workbench, set up for this site. It explains well, but it can be wrong: check what it tells you, as you would check advice from a colleague.</p>
+
+  <h2 id="ai-connect">Connect a model</h2>
+  <p>The site has no AI service of its own. Open the <button class="do" type="button" data-bench="assistant">AI tab</button>, click <b>Connect a model</b> and choose a service:</p>
+  <ul>
+    <li><b>Google Gemini</b>, with a free key that you make with a Google account at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (you must be 18 or over). On the free tier, Google may use what you send to improve its products.</li>
+    <li><b>Anthropic's Claude</b>, with a key that you pay for.</li>
+    <li>A service that works like OpenAI's, if your university gives you one: its address, its model and a key.</li>
+  </ul>
+  <p>Read the service's terms before you use it. The key stays in this browser tab and goes only to the service you choose; it is never saved in a file.</p>
+
+  <h2 id="ai-sent">What it is sent</h2>
+  <p>With each question, the assistant sends what is ticked under the box: the code of the open notebook, the names of your files, and your last three terminal commands. It never sends what is in your files, and on this site it does not send what a command or a cell printed. Under a command that fails, <b>Ask the AI assistant about this error</b> sends the command and its error message.</p>
+  <div class="callout warn">
+    <div class="co-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>Keep the family's data out of it</div>
+    <p>The TRIO-A reads come from patients, and so does every file made from them: the alignments, the variant calls, the coverage and the annotations. Do not paste any of it into the assistant, or into any other AI tool: no reads, no variant records and no genotypes. Ask about the command, the error message or a count instead.</p>
+  </div>
+
+  <h2 id="ai-use">Using it well</h2>
+  <ul>
+    <li>Ask what a command does and why, as well as how to do something. <i>Why does samtools markdup need fixmate first?</i> teaches you more than a command to copy.</li>
+    <li>The code in its answers has buttons that put it into the terminal or the notebook. Read it, and make sure you understand it, before you run it.</li>
+    <li>It has not seen your results and does not know the answers to the questions. Use it to understand the methods, and answer the questions about the family from your own results.</li>
+  </ul>
+  <div class="activity">
+    <div class="act-t"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l2 5.5L19.5 10 14 12l-2 5.5L10 12l-5.5-2L10 8.5z"/><path d="M19 17l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>The AI tab</div>
+    <ol class="steps">
+      <li data-task="s-ai" data-auto="app:bench name=assistant">Open the AI tab and read its first message. Connect a model if you want to use it.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- =====================================================================
+     5 · DIFFERENCES FROM THE VM
+     ===================================================================== -->
+<section class="chapter" id="differences" data-num="5" data-title="Differences" data-bench="terminal" hidden>
   <h1>How this site differs from the course VM</h1>
   <div class="meta-row"><span class="pill time">About 5 minutes to read</span></div>
   <p class="lede">The steps and the questions follow the course books, and most of the programs are the same, compiled to run in a web browser. A few programs of the VM cannot run in a browser, so the practicals use others that do the same jobs.</p>
@@ -195,11 +268,21 @@ df -h</pre>
       <div class="wb-tabs" role="tablist">
         <button class="wb-tab rail-btn" type="button" id="helpRail" title="Show the instructions (Ctrl+\)" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 10l2 2-2 2"/></svg><span>Instructions</span></button>
         <button class="wb-tab on" type="button" role="tab" data-wb="terminal" title="Terminal"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17l6-5-6-5M12 19h8"/></svg><span class="lbl">Terminal</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="notebook" title="Notebook"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4"/></svg><span class="lbl">Notebook</span><span class="dot"></span></button>
         <button class="wb-tab" type="button" role="tab" data-wb="editor" title="Files"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H7l-4 9z"/><path d="M3 19l3.5-8H22l-3.5 8z"/></svg><span class="lbl">Files</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="igv" title="Genome browser"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4M14 10v4M11 16v4"/></svg><span class="lbl">Genome browser</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="apis" title="Databases"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="lbl">Databases</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="galaxy" title="Galaxy"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><rect x="15" y="3" width="6" height="5" rx="1"/><path d="M9 5.5h6M18 8v8M9 5.5c3 0 3 13 6 13"/></svg><span class="lbl">Galaxy</span><span class="dot"></span></button>
+        <button class="wb-tab" type="button" role="tab" data-wb="assistant" title="AI assistant"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l2 5.5L19.5 10 14 12l-2 5.5L10 12l-5.5-2L10 8.5z"/><path d="M19 17l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="lbl">AI</span><span class="dot"></span></button>
       </div>
       <div class="wb-body">
         <div class="wb-pane" data-wb="terminal"><div id="termRoot"></div></div>
+        <div class="wb-pane" data-wb="notebook" hidden><div id="nbRoot"></div></div>
         <div class="wb-pane" data-wb="editor" hidden><div id="edRoot"></div></div>
+        <div class="wb-pane" data-wb="igv" hidden><div id="igvRoot"></div></div>
+        <div class="wb-pane" data-wb="apis" hidden><div id="apiRoot"></div></div>
+        <div class="wb-pane" data-wb="galaxy" hidden><div id="gxRoot"></div></div>
+        <div class="wb-pane" data-wb="assistant" hidden><div id="aiRoot"></div></div>
       </div>
     </section>
   </div>
@@ -238,11 +321,15 @@ df -h</pre>
 <script src="assets/js/pysync.js"></script>
 <script src="assets/js/pdfview.js"></script>
 <script src="assets/js/editor.js"></script>
+<script src="assets/js/gm5-data.js"></script>
+<script src="assets/js/gm5-cite.js"></script>
+<script src="assets/js/gm5-galaxy.js"></script>
+<script src="assets/js/galaxy.js"></script>
+<script src="assets/js/assistant.js"></script>
 <script src="assets/js/uniprot.js"></script>
 <script src="assets/js/pdb.js"></script>
 <script src="assets/js/apis.js"></script>
 <script src="assets/js/igv-panel.js"></script>
-<script src="assets/js/gm5-data.js"></script>
 <script src="assets/js/practical.js"></script>
 <script src="assets/js/page-gm5.js"></script>
 <script src="assets/js/app-gm5.js"></script>

@@ -49,10 +49,11 @@ Every `.wasm` file also contains parts of the Emscripten runtime and its C libra
 
 ## Loaded at run time, not bundled
 
-- **Pyodide 0.29.5** (MPL 2.0), CPython 3.13 compiled to WebAssembly, is downloaded by the browser from the jsDelivr CDN (`https://cdn.jsdelivr.net/pyodide/v0.29.5/full/`) when `snakemake` first runs or a Python notebook is opened (Practical 6), and then taken from the browser's cache. CPython: PSF licence; the packages a notebook imports keep their own licences (see the [Pyodide package list](https://pyodide.org/en/stable/usage/packages-in-pyodide.html)).
-- **webR 0.6.0**, R 4.6.0 compiled to WebAssembly, is downloaded from `https://webr.r-wasm.org/v0.6.0/` when an R notebook is opened (Practical 4). The webR binaries are distributed under the GNU GPL 3 (R itself: GNU GPL 2 and 3); webR's JavaScript is MIT-licensed.
+- **Pyodide 0.29.5** (MPL 2.0), CPython 3.13 compiled to WebAssembly, is downloaded by the browser from the jsDelivr CDN (`https://cdn.jsdelivr.net/pyodide/v0.29.5/full/`) when `snakemake` first runs or a Python notebook first runs Python code, and then taken from the browser's cache. CPython: PSF licence; the packages a notebook imports keep their own licences (see the [Pyodide package list](https://pyodide.org/en/stable/usage/packages-in-pyodide.html)).
+- **webR 0.6.0**, R 4.6.0 compiled to WebAssembly, is downloaded from `https://webr.r-wasm.org/v0.6.0/` when an R notebook first runs R code (Practical 4). The webR binaries are distributed under the GNU GPL 3 (R itself: GNU GPL 2 and 3); webR's JavaScript is MIT-licensed.
 - **plotly.js 1.2.0** (MIT) is loaded by fastp's HTML reports from `cdn.plot.ly` to draw their charts.
 - The genome browser's **hosted genomes** (such as GRCh38 with its genes) are listed by the IGV team (`igv.org`), and their files come from there and from UCSC. The **Databases** tab and the `curl` commands of Practical 6 use public web services, Ensembl's REST API among them, each under its own terms of use.
+- The **AI tab** sends questions to the AI service that each person connects with a key of their own (Google Gemini, Anthropic, or a service that works like OpenAI's), under that service's terms. The site has no key and no AI service of its own.
 
 ## Re-implementations written for the workbench
 
@@ -64,7 +65,7 @@ This file contains no code from the program it imitates. Its name, options and m
 
 ## The terminal and the page
 
-The terminal, its shell, the Files tab, the genome browser panel, the Databases tab and the notebooks (`assets/js`, `assets/css`) come from the Bioinformatics workbench (comparativechrono/bioinformatics-workbench). `gm5-term.js`, `gm5-lift.js`, `md5.js`, `app-gm5.js`, `practical.js`, `page-gm5.js` and `gm5.css` were written for the GM5 sites; `practical.js` is adapted from the tutorial engine of the genomics practicals (comparativechrono/variant-practicals).
+The terminal, its shell, the notebooks, the Files tab, the genome browser panel, the Databases tab, Galaxy and the AI assistant (`assets/js`, `assets/css`) come from the Bioinformatics workbench (comparativechrono/bioinformatics-workbench). This site's copy of `galaxy.js` has one line added, which hands its list of tools to `gm5-galaxy.js`; `gm5-cite.js` holds the workbench's list of papers to cite, which Galaxy's tool forms show. `gm5-term.js`, `gm5-lift.js`, `md5.js`, `app-gm5.js`, `practical.js`, `page-gm5.js`, `gm5-galaxy.js` and `gm5.css` were written for the GM5 sites; `practical.js` is adapted from the tutorial engine of the genomics practicals (comparativechrono/variant-practicals).
 
 ## Data (`data/course/`)
 
@@ -81,3 +82,4 @@ The course files are cut down to the six regions of the practicals. The reads of
 | `resources/GM5_MANE_genes.gff3.gz`, `GM5_coding_exons.bed` | MANE Select gene models of the protein-coding genes in the regions, and the coding exons of the six genes | Ensembl release 116 | [Ensembl: no restrictions on use](https://www.ensembl.org/info/about/legal/disclaimer.html) |
 | `resources/PAH_PanelApp_green_genes.txt` | the 13 green genes of the PanelApp panel for pulmonary arterial hypertension (panel 193, version 4.15) | Genomics England PanelApp | [PanelApp terms](https://panelapp.genomicsengland.co.uk) |
 | `pipeline/Snakefile`, `config.yaml` | the pipeline of Practical 7 | written for the course and this site | as the site |
+| `galaxy/GM5_reads_to_variants.ga` | the Galaxy workflow of the Galaxy page | written for this site | as the site |
