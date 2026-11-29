@@ -27,7 +27,7 @@ Every page has the same seven tabs. Chapters do not switch the tab by themselves
 
 ## The AI tab
 
-The assistant is a chat with an AI model that each student connects with a key of their own: Google Gemini (a free key from aistudio.google.com/apikey, for people of 18 or over), Anthropic's Claude (a paid key), or an OpenAI-compatible service that allows requests from web pages, such as one a university provides. The key stays in the browser tab. The site has no AI service or key of its own; the models it offers first are set in `build/p27/build_p27.py`, which takes them from the workbench's `config.js`.
+The assistant is a chat with an AI model. Each student chooses the service and connects it with a key of their own. It works with Google Gemini, Anthropic's Claude and any OpenAI-compatible service that allows requests from web pages. The site recommends none of them, and no service is selected in the AI settings until the student picks one. The key stays in the browser tab. The site has no AI service or key of its own; the default model for each service is set in `build/p27/build_p27.py`, which takes it from the workbench's `config.js`.
 
 Because the reads and every file made from them come from patients, this site's assistant differs from the workbench's:
 
@@ -36,7 +36,7 @@ Because the reads and every file made from them come from patients, this site's 
 - the model is told about this site, not the workbench, and told not to ask for the contents of the family's files;
 - the start page and the AI tab tell students not to paste reads, variant records or genotypes into it, or into any AI tool.
 
-Decide which service students should use, and check its terms against the course's rules for the data. On Gemini's free tier, Google may use what is sent to improve its products (see the workbench's README, *Before students use it*, for the terms that apply in the UK and the EEA).
+The choice of service is left to each student. The start page and the AI tab ask students to read the terms of the service they use, in particular what it does with what is sent to it.
 
 ## The reads are not on the site
 

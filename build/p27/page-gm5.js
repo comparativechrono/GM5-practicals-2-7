@@ -463,7 +463,41 @@
       const r = settings0.apply(this, args);
       const cb = document.querySelector('.modal input[data-k="agentWeb"]');
       if (cb && cb.closest('label')) cb.closest('label').hidden = true;
+      // the site recommends no service: the list names each one plainly, and none is chosen until the student picks one
+      const sel = document.querySelector('.modal select[data-k="provider"]');
+      if (sel) {
+        const g = sel.querySelector('option[value="gemini"]');
+        if (g) g.textContent = 'Google Gemini';
+        const saved = MG.siteStore.get('ai:settings', null);
+        if (!(saved && saved.provider)) {
+          const none = document.createElement('option');
+          none.value = '';
+          none.textContent = 'Choose a service';
+          none.disabled = true;
+          sel.insertBefore(none, sel.firstChild);
+          none.selected = true;
+          sel.dispatchEvent(new Event('change'));
+          const box = sel.closest('.ai-set');
+          if (box)
+            box.addEventListener(
+              'click',
+              (e) => {
+                if (sel.value !== '' || !e.target.closest('[data-x="test"], [data-x="save"]')) return;
+                e.stopPropagation();
+                const out = box.querySelector('.ai-test-out');
+                if (out) out.textContent = 'Choose a service first.';
+              },
+              true
+            );
+        }
+      }
       return r;
+    };
+    // (the workbench's answer to a notebook's Explain button, when no model is connected, names one service)
+    const bubble0 = P.addBubble;
+    P.addBubble = function (role, text, ...rest) {
+      if (typeof text === 'string') text = text.replace(' (Google Gemini has a free tier)', '');
+      return bubble0.call(this, role, text, ...rest);
     };
     // what goes with a question: no output of commands or cells
     const ctx0 = P.contextFor;
@@ -499,12 +533,11 @@
       const b = this.addBubble(
         'assistant',
         [
-          '**Connect an AI model to use the assistant.** It needs a key for an AI service: the site has none of its own.',
+          '**Connect an AI model to use the assistant.** The site has no AI service of its own, so the assistant needs a key for a service that you choose.',
           '',
-          '- **Google Gemini** has a free tier: make a key with a Google account at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (you must be 18 or over). On the free tier Google may use what you send to improve its products.',
-          '- Or a key for **Anthropic (Claude)**, or for a service that works like OpenAI\'s: your own, or one you have been given.',
+          'Click **Connect a model**, choose your service and paste your key. The assistant works with Google Gemini, Anthropic\'s Claude and services that work like OpenAI\'s, and once you choose one the settings say how to connect it. Read the terms of the service you use, in particular what it does with what you send.',
           '',
-          'The key stays in this browser tab: it is never saved in a file, and it is sent only to the service you choose. The TRIO-A data come from patients: never paste reads, variants or genotypes into an AI tool.'
+          'The key stays in this browser tab. It is never saved in a file, and it is sent only to the service you choose. The TRIO-A data come from patients, so never paste reads, variants or genotypes into an AI tool.'
         ].join('\n'),
         { intro: true, tab }
       );
